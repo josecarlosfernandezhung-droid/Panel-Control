@@ -1818,6 +1818,7 @@ var SCR = {}, CURP = null, NAVS = [], BACKNAV = false;
 function navPush(p) { if (NAVS[NAVS.length - 1] === p) return; if (NAVS.length > 1 && NAVS[NAVS.length - 2] === p) NAVS.pop(); else NAVS.push(p); if (NAVS.length > 40) NAVS.shift(); }
 function renderRoute() {
   var p = curPath();
+  if (LIC_PUB && !LIC.ok) { if (LIC.pend) { $('#shell').innerHTML = ''; return; } closeModalSilent(); licPantalla(); return; }
   /* al volver de una ficha (o con «atrás») a su lista, se queda donde estaba */
   try {
     var v0 = $('#view'), prev = CURP;
@@ -3590,6 +3591,7 @@ function pedCard(st, p) {
         ${tel ? html`<a class="btn wa sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${tel}?text=${encodeURIComponent(msg)}">${ic('chat', 16)}WhatsApp</a>` : ''}</div></div>`;
 }
 route(/^\/pedidos$/, function () {
+  if (!licPuede('PANELPED')) return licSinModulo('Pedidos');
   var st = ST(), f = APP.ui.pef || 'todos', n = APP.ui.pen || 30;
   var cuenta = function (e) { return st.pedidos.filter(function (p) { return p.es === e; }).length; };
   var L = st.pedidos.filter(function (p) { return f === 'todos' || p.es === f; });
@@ -3640,6 +3642,7 @@ async function estadoGH(ped) {
   } catch (e) { }
 }
 async function pedidosGitHub() {
+  if (!licPuede('PANELPED')) return -1;
   var g = APP.cfg.gh || {}, st = ST(); if (!g.tokenPed || !st) return -1;
   var eq = hayEquipo(), gs = G(), base = 'https://api.github.com/repos/' + gs.owner + '/' + gs.repo + '/issues', H = { Authorization: 'Bearer ' + g.tokenPed, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' };
   var L = [];
@@ -3780,6 +3783,7 @@ function leerPedidosWA(st, txt) {
   return out.filter(function (o) { return (st.pedDel || []).indexOf(o.c) < 0; });
 }
 ACT['ped-sync'] = async function () {
+  if (!licPuede('PANELPED')) { toast('Tu licencia no incluye el panel de pedidos', 'bad'); return; }
   var st = ST(), txt = '';
   try { var CP = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Clipboard; if (CP) { var rr = await CP.read(); txt = (rr && rr.value) || ''; } else txt = await navigator.clipboard.readText(); } catch (e) { txt = ''; }
   var na = importaAvisosWA(st, txt), no = importaOpinionesWA(st, txt), L = leerPedidosWA(st, txt);
@@ -7525,11 +7529,11 @@ function apkWorkflow() {
     '      - name: Dependencias', '        run: |', '          sudo apt-get update -qq', '          sudo apt-get install -y -qq imagemagick || true', '          npm install', '          npx cap add android',
     "          sed -i 's/<application/<application android:usesCleartextTraffic=\"true\"/' android/app/src/main/AndroidManifest.xml || true",
     '      - name: Icono y firma', '        env:', '          GH_TOKEN: ${{ github.token }}', '        run: |', '          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do', '            n=${d%%:*}; s=${d##*:}', '            mkdir -p android/app/src/main/res/mipmap-$n', '            convert icon.png -resize ${s}x${s} android/app/src/main/res/mipmap-$n/ic_launcher.png || true', '            cp android/app/src/main/res/mipmap-$n/ic_launcher.png android/app/src/main/res/mipmap-$n/ic_launcher_round.png || true', '            cp android/app/src/main/res/mipmap-$n/ic_launcher.png android/app/src/main/res/mipmap-$n/ic_launcher_foreground.png || true', '          done', '          rm -rf android/app/src/main/res/mipmap-anydpi-v26 || true',
-    '          mkdir -p ~/.android', '          gh release download llave-apk -p debug.keystore -D . 2>/dev/null || true', '          if [ ! -f debug.keystore ]; then', '            keytool -genkeypair -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"', '            gh release create llave-apk debug.keystore --title "Llave de firma" --notes "Llave para que cada version de la app se instale sobre la anterior" --prerelease --latest=false || true', '          fi', '          cp -f debug.keystore ~/.android/debug.keystore', '          cp -f debug.keystore android/app/debug.keystore',
+    '          mkdir -p ~/.android', '          gh release download llave-apk -p debug.keystore -D . 2>/dev/null || true', '          if [ -f debug.keystore ] && ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null 2>&1; then', '            echo "Llave guardada invalida, se crea una nueva"; rm -f debug.keystore; gh release delete llave-apk -y --cleanup-tag 2>/dev/null || true', '          fi', '          if [ ! -f debug.keystore ]; then', '            keytool -genkeypair -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"', '            gh release create llave-apk debug.keystore --title "Llave de firma" --notes "Llave para que cada version de la app se instale sobre la anterior" --prerelease --latest=false || true', '          fi', '          cp -f debug.keystore ~/.android/debug.keystore', '          cp -f debug.keystore android/app/debug.keystore',
     '          if [ -f android/app/build.gradle ] && ! grep -q signingConfigs android/app/build.gradle; then', "            sed -i 's/buildTypes {/signingConfigs {\\n        debug {\\n            storeFile file('\\''debug.keystore'\\'')\\n            storePassword '\\''android'\\''\\n            keyAlias '\\''androiddebugkey'\\''\\n            keyPassword '\\''android'\\''\\n        }\\n    }\\n    buildTypes {/' android/app/build.gradle", '          fi',
     '          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" android/app/build.gradle', '          sed -i "s/versionName \\"[^\\"]*\\"/versionName \\"1.${{ github.run_number }}\\"/" android/app/build.gradle',
     '      - name: Compilar', '        run: |', '          npx cap sync android', '          cd android', '          chmod +x gradlew', '          ./gradlew assembleDebug --no-daemon',
-    '      - name: Publicar APK', '        env:', '          GH_TOKEN: ${{ github.token }}', '        run: |', '          cp android/app/build/outputs/apk/debug/app-debug.apk ../catalogo.apk', '          gh release create "apk-${{ github.run_number }}" ../catalogo.apk --title "Catalogo ${{ github.run_number }}" --notes "APK del catalogo para clientes" --latest'].join('\n') + '\n';
+    '      - name: Publicar APK', '        env:', '          GH_TOKEN: ${{ github.token }}', '        run: |', '          cp android/app/build/outputs/apk/debug/app-debug.apk ../catalogo.apk', '          AS=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)', '          ZA=$(ls $ANDROID_HOME/build-tools/*/zipalign | sort -V | tail -1)', '          unzip -tq ../catalogo.apk', '          $ZA -c 4 ../catalogo.apk', '          $AS verify --verbose ../catalogo.apk', '          ls -l ../catalogo.apk; sha256sum ../catalogo.apk','          gh release create "apk-${{ github.run_number }}" ../catalogo.apk --title "Catalogo ${{ github.run_number }}" --notes "APK del catalogo para clientes" --latest'].join('\n') + '\n';
 }
 async function apkIcono(st) {
   var cv = document.createElement('canvas'); cv.width = cv.height = 512; var cx = cv.getContext('2d'), ok = false;
@@ -8377,9 +8381,74 @@ function mejorarCanvas(cv, op) {
   cx.putImageData(im, 0, 0);
 }
 
+/* ---------------- Licencia (firma ECDSA P-256; se emite con el generador de licencias) ---------------- */
+var LIC_PUB = ''; /* ← pega aquí la «Clave pública» del generador de licencias. Vacío = el panel funciona sin licencia */
+var LIC = { pend: !!LIC_PUB, ok: false, mods: [], err: '', exp: '', cli: '' };
+/* una sola licencia («CATALOGO») habilita todo el panel; licPuede queda por si algún día se separan secciones */
+function licPuede(m) { return !LIC_PUB || LIC.ok; }
+function licCodigo() {
+  var c = ''; try { c = localStorage.getItem('tt:mc') || ''; } catch (e) { }
+  if (!/^[A-HJ-NP-Z2-9]{16}$/.test(c)) {
+    var al = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = new Uint8Array(16); c = '';
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(b); else for (var k = 0; k < 16; k++) b[k] = Math.random() * 256;
+    for (var i = 0; i < 16; i++) c += al[b[i] % 32];
+    try { localStorage.setItem('tt:mc', c); } catch (e) { }
+  }
+  return c;
+}
+function licVista() { return licCodigo().replace(/(.{4})(?=.)/g, '$1-'); }
+function licB64(t) { t = String(t).replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; var b = atob(t), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+function licFecha(f) { return f.slice(6, 8) + '/' + f.slice(4, 6) + '/' + f.slice(0, 4); }
+async function licVerifica(tok) {
+  var p = String(tok || '').replace(/\s+/g, '').split('.'); if (p.length !== 2) throw new Error('El código no tiene el formato correcto.');
+  if (!(window.crypto && crypto.subtle)) throw new Error('Este dispositivo no permite verificar licencias.');
+  var f, ok = false;
+  try {
+    var key = await crypto.subtle.importKey('raw', licB64(LIC_PUB), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']), data = licB64(p[0]);
+    ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, licB64(p[1]), data); f = new TextDecoder().decode(data).split('|');
+  } catch (e) { ok = false; }
+  if (!ok) throw new Error('El código de licencia no es válido.');
+  if (f[0] !== 'TT3') throw new Error('Esa licencia no es para el panel de catálogo.');
+  if (f[2] !== licCodigo()) throw new Error('Esa licencia es de otro dispositivo.');
+  var mods = String(f[1] || '').split('+'); if (mods.indexOf('CATALOGO') < 0) throw new Error('Esa licencia no incluye el panel de catálogo.');
+  var hoy = new Date().toISOString().slice(0, 10).replace(/-/g, ''), vis = ''; try { vis = localStorage.getItem('tt:visto') || ''; } catch (e) { }
+  if (vis && hoy < vis) throw new Error('La fecha del teléfono está atrasada. Corrígela para usar la licencia.');
+  if (hoy < f[3]) throw new Error('La licencia empieza el ' + licFecha(f[3]) + '.');
+  if (hoy > f[4]) throw new Error('La licencia venció el ' + licFecha(f[4]) + '.');
+  try { localStorage.setItem('tt:visto', hoy); } catch (e) { }
+  return { mods: mods, ini: f[3], exp: f[4], cli: f.slice(5).join('|') };
+}
+async function licInit() {
+  if (!LIC_PUB) { LIC.pend = false; return; }
+  var tok = ''; try { tok = localStorage.getItem('tt:lic') || ''; } catch (e) { }
+  LIC = { pend: false, ok: false, mods: [], err: '', exp: '', cli: '' };
+  if (tok) { try { var r = await licVerifica(tok); LIC = { pend: false, ok: true, mods: r.mods, exp: r.exp, cli: r.cli, err: '' }; } catch (e) { LIC.err = e.message || 'Licencia no válida.'; } }
+  renderRoute();
+  if (LIC.ok) { var h = new Date(), e = new Date(Date.UTC(+LIC.exp.slice(0, 4), +LIC.exp.slice(4, 6) - 1, +LIC.exp.slice(6, 8))), d = Math.ceil((e - Date.UTC(h.getUTCFullYear(), h.getUTCMonth(), h.getUTCDate())) / 864e5); if (d <= 7) setTimeout(function () { toast('Tu licencia vence ' + (d <= 0 ? 'hoy' : 'en ' + d + (d === 1 ? ' día' : ' días')), 'bad', 4500); }, 1500); }
+}
+function licPantalla() {
+  $('#shell').innerHTML = '<div class="pg" style="padding:22px 16px;overflow:auto"><div class="card"><h2 style="margin:0 0 6px">Activar licencia</h2>' +
+    '<p class="desc" style="margin:0 0 12px">Envía este código de tu dispositivo a quien te da la licencia y pega aquí el código que te devuelva.</p>' +
+    '<div style="font:700 20px/1.3 ui-monospace,Consolas,monospace;letter-spacing:1px;text-align:center;padding:14px 8px;background:var(--bg2,#eef3f3);border-radius:12px;word-break:break-all">' + licVista() + '</div>' +
+    '<button class="btn blk" data-act="lic-copiar" style="margin-top:10px">Copiar mi código</button>' +
+    '<label class="lbl" style="margin-top:14px">Tu licencia</label><textarea class="in" id="lic-tok" rows="4" placeholder="Pega aquí la licencia" style="font:12px ui-monospace,Consolas,monospace;word-break:break-all"></textarea>' +
+    (LIC.err ? '<div class="banner bad" style="margin-top:10px">' + esc(LIC.err) + '</div>' : '') +
+    '<button class="btn pri blk" data-act="lic-ok" style="margin-top:12px">Activar</button></div></div>';
+}
+ACT['lic-copiar'] = function () { copiar(licVista()); };
+ACT['lic-ok'] = async function () {
+  var t = ($('#lic-tok') || {}).value || ''; if (!t.trim()) { toast('Pega la licencia', 'bad'); return; }
+  try { var r = await licVerifica(t); try { localStorage.setItem('tt:lic', t.replace(/\s+/g, '')); } catch (e) { } LIC = { pend: false, ok: true, mods: r.mods, exp: r.exp, cli: r.cli, err: '' }; toast('Licencia activada ✓'); renderRoute(); }
+  catch (e) { LIC.err = e.message || 'Licencia no válida.'; licPantalla(); var q = $('#lic-tok'); if (q) q.value = t; }
+};
+function licSinModulo(titulo) {
+  return { title: titulo, back: '/menu', nav: 'menu', body: raw('<div class="pg"><div class="card"><h2 style="margin:0 0 6px">No incluido en tu licencia</h2><p class="desc" style="margin:0">Tu licencia no incluye «' + esc(titulo) + '». Pide a quien te la dio que la amplíe.' + (LIC.cli ? '<br><br>Licencia de: <b>' + esc(LIC.cli) + '</b>' + (LIC.exp ? ' · vence ' + licFecha(LIC.exp) : '') : '') + '</p></div></div>') };
+}
+
 /* ---------------- arranque ---------------- */
 loadApp();
 renderRoute();
+licInit();
 if (logged() && hayNube()) { token().then(function () { return syncSuave(); }).catch(function () { }); }
 /* APK: los enlaces externos (WhatsApp, mapas) se abren con la app del teléfono sin sacar al panel */
 if (window.Capacitor) { window.open = function (u) { try { if (u) location.href = u; } catch (e) { } return null; }; }
@@ -8758,6 +8827,7 @@ async function srvPushInfo(st, ms) {
 }
 /* Pedidos del panel -> servidor de la PC (Cuentas y gastos → Pedidos). Se mandan los Nuevos y los cambios de estado; la PC confirma, cancela o elimina y el panel lo aplica en la siguiente sincronización */
 async function srvPedidos(st, ms) {
+  if (!licPuede('PANELPED')) return 0;
   var sv = APP.cfg.srv || {}, u = String(sv.url || '').trim().replace(/\/+$/, ''); if (!u) return 0; if (!/^https?:\/\//.test(u)) u = 'http://' + u;
   var t = tasasEfectivas(st), lim = Date.now() - 60 * 864e5, lista = [], marcar = [], p2 = function (n) { return (n < 10 ? '0' : '') + n; };
   st.pedidos.forEach(function (p) {
