@@ -3645,29 +3645,36 @@ function esStats(it) { return (it.labels || []).some(function (l) { return l && 
 async function pedidosGitHub() {
   var g = APP.cfg.gh || {}, st = ST(); if (!g.tokenPed || !st) return -1;
   var eq = hayEquipo(), gs = G(), base = 'https://api.github.com/repos/' + gs.owner + '/' + gs.repo + '/issues', H = { Authorization: 'Bearer ' + g.tokenPed, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' };
-  var L = [], vistos = {};
+  var L = [], vistos = {}, recFallo = false;
   /* Dos vías: «pedido» (pedidos, avisos, opiniones, estados: poco volumen, siempre) y «stats» (visitas y analítica: mucho volumen, cada 5 min y se cierran al leerlas). Sin etiqueta = catálogos viejos. */
-  async function lee(lab, estado, maxP, soloSin) {
-    for (var pg = 1; pg <= maxP; pg++) {
+  async function lee(lab, estado, maxP, soloSin, desde) {
+    desde = desde || 1; var mas = false;
+    for (var pg = desde; pg < desde + maxP; pg++) {
       var r = await fetchT(base + '?state=' + estado + '&per_page=100&sort=created&direction=desc' + (lab ? '&labels=' + lab : '') + '&page=' + pg, { headers: H, cache: 'no-store' }, 25000);
-      if (!r.ok) { if (pg > 1 || lab !== 'pedido') return; throw new Error(r.status === 401 ? 'El token de pedidos no es válido o venció.' : r.status === 403 || r.status === 404 ? 'El token de pedidos no tiene acceso a Issues de ese repositorio.' : 'GitHub respondió ' + r.status); }
+      if (!r.ok) { if (lab === '' && estado === 'all') recFallo = true; if (pg > desde || lab !== 'pedido') return mas; throw new Error(r.status === 401 ? 'El token de pedidos no es válido o venció.' : r.status === 403 || r.status === 404 ? 'El token de pedidos no tiene acceso a Issues de ese repositorio.' : 'GitHub respondió ' + r.status); }
       var pj = await r.json();
-      pj.forEach(function (x) { if (vistos[x.number]) return; if (soloSin && x.labels && x.labels.length) return; vistos[x.number] = 1; L.push(x); });
-      if (pj.length < 100) break;
+      pj.forEach(function (x) { if (vistos[x.number]) return; if (soloSin && x.labels && x.labels.length) return; if (estado === 'all' && !eq && x.state !== 'open') return; vistos[x.number] = 1; L.push(x); });
+      mas = pj.length >= 100; if (!mas) break;
     }
+    return mas;
   }
   await lee('pedido', eq ? 'all' : 'open', eq ? 4 : 8, false);
-  await lee('', eq ? 'all' : 'open', APP.cfg.rec126 ? 2 : 20, true); /* la primera vez recorre hasta 2000 Issues para recuperar lo que no llegó */
+  await lee('', eq ? 'all' : 'open', 2, true);
+  /* Recuperación por tandas: 4 páginas (400 Issues) por sincronización, con cursor guardado; si se corta, la siguiente sigue donde quedó */
+  var recMas = false; if (!eq && !APP.cfg.rec127) recMas = await lee('', 'all', 4, true, APP.cfg.rec127p || 1);
   if ((!eq || !APP.rol || APP.rol === 'Administrador') && Date.now() - (pedidosGitHub.ts || 0) > 300000) { await lee('stats', 'open', 4, false); pedidosGitHub.ts = Date.now(); }
-  var n = 0, cambio = false; pedidosGitHub.op = 0; if (eq) L.reverse();
+  var cierres = [];
+  async function cerrar(num) { cierres.push(fetchT(base + '/' + num, { method: 'PATCH', headers: H, body: JSON.stringify({ state: 'closed' }) }, 20000).catch(function () { })); if (cierres.length >= 8) { await Promise.all(cierres); cierres = []; } }
+  var n = 0, cambio = false; pedidosGitHub.op = 0; pedidosGitHub.fallo = 0; pedidosGitHub.leidos = 0; if (eq) L.reverse();
   L = L.filter(function (x) { return /^(Pedido |\d{9,}$)/.test(x.title || ''); }).concat(L.filter(function (x) { return !/^(Pedido |\d{9,}$)/.test(x.title || ''); })); /* primero los pedidos */
   for (var i = 0; i < L.length; i++) {
     var it = L[i]; if (it.pull_request || !/^((Pedido|Opini[oó]n|Estado|Visita|Analitica|Aviso) |\d{9,}$)/.test(it.title || '')) continue;
     var nuevoIssue = it.state === 'open';
-    if (/^(Visita|Analitica) /.test(it.title) && (st.visCod || []).some(function (c) { return it.title.indexOf(c) > 0; })) { if (!eq || esStats(it)) { try { await fetchT(base + '/' + it.number, { method: 'PATCH', headers: H, body: JSON.stringify({ state: 'closed' }) }, 20000); } catch (e) { } } continue; }
+    if (/^(Visita|Analitica) /.test(it.title) && (st.visCod || []).some(function (c) { return it.title.indexOf(c) > 0; })) { if (!eq || esStats(it)) { await cerrar(it.number); } continue; }
     if (eq && !nuevoIssue && /^(Pedido|Opini[oó]n) /.test(it.title)) { /* ya se leyó antes: solo se revisa si falta */ if (/^Pedido /.test(it.title) && st.pedidos.some(function (x) { return it.title.indexOf(x.c) > 0; })) continue; if (/^Opini[oó]n /.test(it.title) && st.opin.some(function (x) { return x.c && it.title.indexOf(x.c) > 0; })) continue; }
     var tx = ''; try { tx = await pedDescifrar(it.body); } catch (e) { tx = ''; }
-    if (!tx) continue;
+    if (!tx) { if (/PEDIDO-V1/.test(it.body || '')) pedidosGitHub.fallo++; continue; }
+    pedidosGitHub.leidos++;
     if (/^OPINION-V1 /.test(tx)) {
       try {
         var o = JSON.parse(tx.slice(11)); if (o && o.c && !st.opin.some(function (x) { return x.c === o.c; })) {
@@ -3686,10 +3693,12 @@ async function pedidosGitHub() {
     } else {
       leerPedidosWA(st, tx).forEach(function (o) { if (mezclaPedido(st, o)) { n++; cambio = true; } });
     }
-    if (!eq || esStats(it)) { try { await fetchT(base + '/' + it.number, { method: 'PATCH', headers: H, body: JSON.stringify({ state: 'closed' }) }, 20000); } catch (e) { } }
+    if (!eq || esStats(it)) { await cerrar(it.number); }
   }
-  if (!APP.cfg.rec126) { APP.cfg.rec126 = 1; cambio = true; }
+  await Promise.all(cierres);
+  if (!eq && !APP.cfg.rec127) { if (recFallo) { } else if (recMas) APP.cfg.rec127p = (APP.cfg.rec127p || 1) + 4; else APP.cfg.rec127 = 1; cambio = true; }
   if (cambio) { st.pedidos.sort(function (a, b) { return a.c < b.c ? 1 : -1; }); save(true); }
+  if (!eq && recMas && !recFallo && !APP.cfg.rec127) { try { n += await pedidosGitHub(); } catch (e) { } } /* sigue con la siguiente tanda sin esperar */
   return n;
 }
 function registraAnalitica(st, a) {
@@ -9204,6 +9213,7 @@ ACT['bk-crear'] = async function (el) {
     catch (e) { done(); toast(e.message, 'bad', 5000); return; }
     var no = pedidosGitHub.op || 0;
     if (n > 0 || no > 0) { toast((n > 0 ? n + (n === 1 ? ' pedido nuevo' : ' pedidos nuevos') : '') + (n > 0 && no > 0 ? ' y ' : '') + (no > 0 ? no + (no === 1 ? ' opinión nueva' : ' opiniones nuevas') : '')); refresh(); }
+    else if (pedidosGitHub.fallo > 0 && !pedidosGitHub.leidos) { toast('No se pudieron descifrar ' + pedidosGitHub.fallo + ' avisos de GitHub: se cifraron con otra llave que no es la de este panel. Restaura la copia de seguridad con las llaves o vuelve a publicar el catálogo.', 'bad', 9000); refresh(); }
     else { toast(/opiniones/.test(location.hash) ? 'No hay opiniones nuevas' : 'No hay pedidos nuevos'); refresh(); }
   };
   function auto() { var g = APP.cfg.gh || {}; if (!g.tokenPed || !ST() || Date.now() - ult < 120000) return; ult = Date.now(); pedidosGitHub().then(function (n) { var no = pedidosGitHub.op || 0; if (n > 0) { toast(n + (n === 1 ? ' pedido nuevo' : ' pedidos nuevos')); if (/pedidos/.test(location.hash)) refresh(); } else if (no > 0) { toast(no + (no === 1 ? ' opinión nueva' : ' opiniones nuevas')); if (/opiniones/.test(location.hash)) refresh(); } }).catch(function () { }); }
