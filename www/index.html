@@ -8382,7 +8382,7 @@ function mejorarCanvas(cv, op) {
 }
 
 /* ---------------- Licencia (firma ECDSA P-256; se emite con el generador de licencias) ---------------- */
-var LIC_PUB = ''; /* ← pega aquí la «Clave pública» del generador de licencias. Vacío = el panel funciona sin licencia */
+var LIC_PUB = 'BCXbleMq3+rvSGa5SxMU/rvv6fe9PrJe8uIxUoMoZrSRY/1KszcWqM63VlI/V8mfxDwt45VPWZFu1BWM2aS+h0s='; /* ← pega aquí la «Clave pública» del generador de licencias. Vacío = el panel funciona sin licencia */
 var LIC = { pend: !!LIC_PUB, ok: false, mods: [], err: '', exp: '', cli: '' };
 /* una sola licencia («CATALOGO») habilita todo el panel; licPuede queda por si algún día se separan secciones */
 function licPuede(m) { return !LIC_PUB || LIC.ok; }
