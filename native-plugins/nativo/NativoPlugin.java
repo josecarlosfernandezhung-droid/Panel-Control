@@ -1,6 +1,7 @@
 package com.tototools.catalogo.plugins;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 
@@ -58,6 +59,49 @@ public class NativoPlugin extends Plugin {
         if (a == null) return r;
         for (int i = 0; i < a.length(); i++) r.add(a.getString(i));
         return r;
+    }
+
+    /** Mientras `on` sea true corre un servicio en primer plano (notificación + procesador despierto). */
+    static volatile boolean activo = false;
+    private boolean pidioNotif = false;
+
+    @PluginMethod
+    public void segundoPlano(final PluginCall call) {
+        try {
+            boolean on = call.getBoolean("on", false);
+            Context ctx = getContext();
+            Intent it = new Intent(ctx, Segundo.class);
+            if (on) {
+                it.putExtra("texto", call.getString("texto", "Trabajando…"));
+                activo = true;
+                if (!pidioNotif && android.os.Build.VERSION.SDK_INT >= 33) {
+                    pidioNotif = true;
+                    try {
+                        if (ctx.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                            getActivity().requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7302);
+                    } catch (Throwable t) { }
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(it); else ctx.startService(it);
+            } else {
+                activo = false;
+                ctx.stopService(it);
+            }
+            call.resolve();
+        } catch (Throwable t) { call.resolve(); }
+    }
+
+    /** Si la app pasa a segundo plano con un trabajo en curso, el WebView no se pausa. */
+    @Override
+    protected void handleOnPause() {
+        super.handleOnPause();
+        if (!activo) return;
+        try {
+            getActivity().runOnUiThread(new Runnable() {
+                public void run() {
+                    try { getBridge().getWebView().onResume(); getBridge().getWebView().resumeTimers(); } catch (Throwable t) { }
+                }
+            });
+        } catch (Throwable t) { }
     }
 
     @PluginMethod
@@ -226,6 +270,13 @@ public class NativoPlugin extends Plugin {
                 final JSArray arr = call.getArray("items");
                 final int total = arr == null ? 0 : arr.length();
                 final File dir = dirFotos();
+                /* Una sola vez: las copias livianas hechas con la reducción anterior (menos nítida) se borran para rehacerlas */
+                File marca = new File(dir, ".nitido2");
+                if (!marca.exists()) {
+                    File[] fs = dir.listFiles();
+                    if (fs != null) for (File f0 : fs) { if (f0.getName().matches(".+\\.[cdef]")) f0.delete(); }
+                    try { marca.createNewFile(); } catch (Throwable e0) { }
+                }
                 final AtomicInteger hechas = new AtomicInteger(), creadas = new AtomicInteger(), fallos = new AtomicInteger();
                 int hilos = Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() - 1));
                 ExecutorService ex = Executors.newFixedThreadPool(hilos);
