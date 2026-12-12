@@ -29,6 +29,9 @@ public class BackupPlugin extends Plugin {
                 return;
             }
             String nombre = call.getString("nombre", "catalogo-copia.zip");
+            /* solo un nombre de archivo: nunca rutas que salgan de la carpeta temporal */
+            nombre = new File(nombre == null ? "" : nombre).getName();
+            if (nombre.isEmpty() || nombre.startsWith(".")) nombre = "catalogo-copia.zip";
             String calidad = call.getString("calidad", "mini");
 
             JSArray arr = call.getArray("fotoIds");
@@ -36,7 +39,7 @@ public class BackupPlugin extends Plugin {
             if (arr != null) {
                 for (int i = 0; i < arr.length(); i++) {
                     String id = arr.getString(i);
-                    if (id != null && !id.isEmpty()) fotoIds.add(id);
+                    if (idValido(id)) fotoIds.add(id);
                 }
             }
 
@@ -98,8 +101,12 @@ public class BackupPlugin extends Plugin {
                         Log.w(TAG, "foto " + id + ": " + e.getMessage());
                     }
                 }
+            } catch (Exception e) {
+                try { zos.close(); } catch (Exception ignored) { }
+                outFile.delete(); /* no dejar una copia a medias */
+                throw e;
             } finally {
-                zos.close();
+                try { zos.close(); } catch (Exception ignored) { }
             }
 
             if (!fotoIds.isEmpty() && fotosOk == 0) {
@@ -121,7 +128,7 @@ public class BackupPlugin extends Plugin {
             call.resolve(ret);
         } catch (Exception e) {
             Log.e(TAG, "crear backup", e);
-            call.reject(e.getMessage() != null ? e.getMessage() : "Error al crear la copia");
+            call.reject("No se pudo crear la copia: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()) + ". Revisa que el teléfono tenga espacio libre.", e);
         }
     }
 
@@ -133,7 +140,7 @@ public class BackupPlugin extends Plugin {
             if (arr != null) {
                 for (int i = 0; i < arr.length(); i++) {
                     String id = arr.getString(i);
-                    if (id != null) fotoIds.add(id);
+                    if (idValido(id)) fotoIds.add(id);
                 }
             }
             File fotosDir = new File(getContext().getFilesDir(), "fotos");
@@ -150,8 +157,13 @@ public class BackupPlugin extends Plugin {
             ret.put("dirExiste", fotosDir.exists());
             call.resolve(ret);
         } catch (Exception e) {
-            call.reject(e.getMessage() != null ? e.getMessage() : "Error");
+            call.reject("No se pudieron contar las fotos: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()), e);
         }
+    }
+
+    /* Los ids de foto vienen de la página: sin separadores de ruta ni «..» */
+    private static boolean idValido(String id) {
+        return id != null && !id.isEmpty() && id.length() <= 120 && id.indexOf('/') < 0 && id.indexOf('\\') < 0 && !id.contains("..");
     }
 
     private void putFile(ZipOutputStream zos, String entryName, File file) throws Exception {
@@ -160,7 +172,7 @@ public class BackupPlugin extends Plugin {
         try {
             byte[] buf = new byte[64 * 1024];
             int n;
-            while ((n = input.read(buf)) > 0) {
+            while ((n = input.read(buf)) != -1) {
                 zos.write(buf, 0, n);
             }
         } finally {
