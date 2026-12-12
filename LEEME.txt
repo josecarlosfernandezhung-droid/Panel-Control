@@ -671,3 +671,26 @@ Archivos que cambian: www/index.html, .github/workflows/build-apk.yml, scripts/i
 - BackupPlugin.java: el nombre del archivo y los ids de foto no pueden salir de la carpeta temporal; si falla a la mitad no queda un .zip a medias; errores con mensaje claro.
 - __TPLV=142.
 - NO se cambió la firma: sigue debug.keystore del repo. Cambiarla obliga a desinstalar la app instalada antes de actualizar.
+
+Versión 145 (fotos del APK más livianas, pedido guardado sin señal, estadísticas sin acumular Issues)
+Solo cambia www/index.html.
+- APK de clientes: una foto por producto de 800 px, WebP calidad 70 y tope ~70 KB (antes 1000 px, calidad 78, tope ~140 KB). Requiere recompilar el APK de clientes para que pese menos.
+- Sin señal: la hoja «¡Pedido listo!» dice que quedó guardado y sale solo; en «Mis pedidos» el estado dice «💾 Guardado en tu teléfono: sale solo cuando haya señal» (sin conexión o más de 2 min sin enviarse). (código del catálogo: llega solo, __TPLV=143)
+- Estadísticas (Visita/Analitica): el cliente las cierra en cuanto las crea; el panel las lee también cerradas por fecha (cursor statsSince) y ya no depende de cerrarlas. Pedidos/opiniones/avisos/estados siguen igual.
+- IMPORTANTE: instalar este panel ANTES de publicar el código nuevo del catálogo; un panel viejo solo lee estadísticas abiertas.
+
+Versión 146 (Buscar pedidos más rápido; agotados siguen el botón)
+Solo cambia www/index.html.
+- Buscar pedidos: las páginas de GitHub se piden a la vez (antes una tras otra), las dos lecturas iniciales también, y los Issues ya leídos que siguen abiertos no se vuelven a descifrar (cache APP.cfg.ghVis).
+- Agotados: el archivo/ZIP compartido y el catálogo del APK ya no quitan los agotados siempre; siguen el botón «Ocultar agotados en la web» de Inicio (apagado = se ven con la etiqueta Agotado).
+
+Versión 147: las fotos del APK de clientes vuelven a «buena calidad» (1000 px, WebP 78, tope ~140 KB) como antes de la 145. Lo demás de la 146 sigue igual.
+
+Versión 148 — Modo equipo sin copiar/pegar
+- «Invitar a alguien» ahora envía la invitación como ARCHIVO (botón «Enviar archivo»): se manda por WhatsApp u otra app sin que el código largo se corte.
+- «Tengo un código de equipo»: pega el código, o déjalo vacío y elige el archivo recibido.
+
+Versión 149 — Invitación de equipo con fotos
+- «Enviar invitación con fotos» crea un ZIP con el código y las miniaturas de los productos; quien se une no baja las fotos del sitio.
+- «Tengo un código de equipo»: pegar el código, o dejar vacío y elegir el archivo (ZIP o texto).
+- En Pedidos, cada línea muestra la miniatura del producto (también para el repartidor).
