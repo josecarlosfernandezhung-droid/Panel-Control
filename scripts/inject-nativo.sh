@@ -12,9 +12,25 @@ REL=$(dirname "${MAIN#$JAVA_ROOT/}")
 PKG=$(echo "$REL/plugins" | tr '/' '.')
 DEST="$JAVA_ROOT/$REL/plugins"
 mkdir -p "$DEST"
-for f in Nucleo Imagen NativoPlugin; do
+for f in Nucleo Imagen Segundo NativoPlugin; do
   sed "s/^package .*;/package $PKG;/" "$SRC/$f.java" > "$DEST/$f.java"
 done
+# Permisos y servicio en primer plano (trabajo en segundo plano)
+MF="$ANDROID/app/src/main/AndroidManifest.xml"
+python3 - "$MF" "$PKG" <<'PY2' || echo "manifest: no se pudo ajustar (el panel sigue igual)"
+import sys
+from pathlib import Path
+p = Path(sys.argv[1]); pkg = sys.argv[2]; t = p.read_text()
+if "Segundo" not in t:
+    perms = ""
+    for n in ["FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFICATIONS", "WAKE_LOCK"]:
+        if "android.permission." + n + '"' not in t:
+            perms += '    <uses-permission android:name="android.permission.%s" />\n' % n
+    t = t.replace("<application", perms + "    <application", 1)
+    t = t.replace("</application>", '    <service android:name="%s.Segundo" android:exported="false" android:foregroundServiceType="dataSync" />\n    </application>' % pkg, 1)
+    p.write_text(t)
+print("manifest listo")
+PY2
 python3 - "$MAIN" "$PKG" <<'PY'
 import sys, re
 from pathlib import Path

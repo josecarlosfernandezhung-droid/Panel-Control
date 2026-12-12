@@ -7,13 +7,14 @@ ANDROID="$ROOT/android"
 
 MANIFEST="$ANDROID/app/src/main/AndroidManifest.xml"
 if [ -f "$MANIFEST" ]; then
-  # largeHeap ayuda con muchas fotos en memoria
-  if ! grep -q 'android:largeHeap' "$MANIFEST"; then
-    sed -i 's/<application /<application android:largeHeap="true" android:hardwareAccelerated="true" /' "$MANIFEST" || true
-  fi
-  if ! grep -q 'usesCleartextTraffic' "$MANIFEST"; then
-    sed -i 's/<application /<application android:usesCleartextTraffic="true" /' "$MANIFEST" || true
-  fi
+  # El <application> de Capacitor trae los atributos en líneas aparte: se añade justo tras "<application"
+  # Cada atributo solo si no existe (se puede ejecutar varias veces sin duplicar nada)
+  for attr in 'android:largeHeap="true"' 'android:hardwareAccelerated="true"' 'android:usesCleartextTraffic="true"'; do
+    name="${attr%%=*}"
+    if ! grep -q "$name" "$MANIFEST"; then
+      sed -i "0,/<application/s//<application $attr/" "$MANIFEST" || true
+    fi
+  done
   echo "Manifest: largeHeap + hardwareAccelerated"
 fi
 
@@ -62,19 +63,16 @@ snippet = '''
                 s.setUseWideViewPort(true);
                 s.setMediaPlaybackRequiresUserGesture(false);
                 try { s.setOffscreenPreRaster(true); } catch (Throwable ignored) {}
-                web.setLayerType(WebView.LAYER_TYPE_HARDWARE, null);
             }
         } catch (Throwable ignored) {}
     }
 '''
 
-if "onStart()" in t and "PERF_WEBVIEW" not in t:
-    # insert before last closing of class - fragile; append before final }
-    idx = t.rfind("}")
-    t = t[:idx] + snippet + "\n}\n"
-elif "onStart()" not in t:
-    idx = t.rfind("}")
-    t = t[:idx] + snippet + "\n}\n"
+if "onStart()" in t:
+    print("MainActivity ya tiene onStart(): no se toca")
+    raise SystemExit(0)
+idx = t.rfind("}")
+t = t[:idx] + snippet + "\n}\n"
 
 p.write_text(t)
 print("MainActivity WebView perf OK")
