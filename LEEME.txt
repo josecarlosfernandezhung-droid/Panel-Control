@@ -1,5 +1,25 @@
+Productos que vuelven a tener stock (servidor)
+---------------------------------------------
+- Si un producto estaba agotado y el servidor de pedidos le pone cantidad de
+  nuevo, cuenta como «nuevo» (igual que un alta reciente) durante 30 días.
+- En la tira «Nuevo en…» salen primero los que acaban de llegar/reponerse
+  (máximo 12, los más recientes).
+- Al publicar o actualizar lite.json, esos productos se incluyen para el
+  catálogo compartido y el sitio online.
+
 Catálogo de Productos — APK más rápido
 ======================================
+
+Corrección «Nuevo en…» (esta versión)
+--------------------------------------
+- La tira «Nuevo en [tienda]» ahora ordena por fecha de alta (más recientes primero).
+  Antes tomaba los primeros 12 del listado, por eso se veían siempre los mismos
+  productos aunque hubieras agregado otros más nuevos.
+- Se publica la fecha de creación del producto para poder ordenar.
+- Un producto solo cuenta como nuevo si tiene menos de 30 días desde su alta
+  (la marca manual «nuevo» ya no lo deja fijo para siempre si hay fecha).
+- Al importar desde el repositorio, los productos nuevos reciben fecha de hoy
+  (antes quedaban con fecha inválida y no salían como nuevos).
 
 Optimizaciones de esta versión
 ------------------------------
@@ -10,6 +30,34 @@ Optimizaciones de esta versión
 5. Guardado automático: cada 600 ms (menos JSON.stringify pesados).
 6. WebView Android: aceleración por hardware + largeHeap.
 7. Misma firma (debug.keystore) para actualizar sin desinstalar.
+
+Importar el Excel de AxisPOS y copias de seguridad grandes (versión 5)
+----------------------------------------------------------------------
+- Detección de columnas: ahora reconoce Name, Code, Retail Price, Group Name,
+  Available Quantity y Measuring Unit, y descarta columnas vacías o en cero
+  (antes tomaba «Item Type» como nombre y «Price Group 1» como precio).
+- Restaurar copias: si el zip trae las entradas sin comprimir con el tamaño al
+  final (formato que armaba el navegador), el lector de Android veía datos.json
+  vacío y decía «no es una copia». Ahora se lee con el índice del final del
+  archivo (necesita espacio libre igual al tamaño de la copia, de forma
+  temporal) y también acepta zips con una carpeta delante.
+- Nunca se guarda una foto de 0 bytes al restaurar.
+- Si un archivo de verdad no es una copia, el aviso dice qué contiene.
+- Las copias nuevas hechas con el navegador ya no usan ese formato.
+
+Corrección de existencias (importar Excel y leer el servidor)
+-------------------------------------------------------------
+- Las existencias con decimales (0,4 m de cable) ya no se redondean a 0:
+  antes quedaban como «agotado» aunque hubiera.
+- Dos filas del Excel con el mismo nombre y distinto SKU ya son dos
+  productos (antes la segunda pisaba a la primera).
+- El servidor y el Excel comparan los SKU igual (sin ceros a la izquierda):
+  antes «0104» y «104» no coincidían y el producto se ponía en agotado.
+- Un producto que el servidor lista (aunque sea por nombre) ya no se
+  marca como agotado por «no estar en el sistema».
+- Al importar, el aviso dice cuántos hay disponibles, cuántas filas del archivo
+  traían existencias y cuáles de ellas no quedaron disponibles (y por qué),
+  con un botón para activar las que estaban desactivadas.
 
 Qué NO cambia
 -------------
@@ -28,13 +76,598 @@ Con ~700 productos notarás sobre todo:
 - Scroll más fluido
 - Buscar sin tirones
 
-Excel de AxisPOS y conteo de disponibles
-----------------------------------------
-- Importar Excel reconoce solo las columnas del Excel de AxisPOS: Name, Code, Retail Price, Available Quantity y Group Name (revisa que queden bien en los selectores antes de importar).
-- «Disponible» tiene ahora una sola regla en Productos, Compartir y la web: publicado + marcado disponible + con existencias.
-- Las fotos de miniaturas vuelven a cargar en ventanas y visor (corrección del cargado diferido).
+Miniaturas en blanco (corrección)
+---------------------------------
+- Las fotos de la lista de Productos y del visor no cargaban: el cargado diferido observaba el contenedor de la pantalla en vez de la ventana. Ahora observa la ventana y las fotos aparecen al mostrarse.
 
-Workflow corregido
-------------------
-build-apk.yml tenía un bloque de Python mal indentado dentro de «Firma fija» (YAML inválido: GitHub no lo leía) que además inyectaba la firma en build.gradle de forma que podía romper Gradle.
-Ahora ese paso solo copia debug.keystore a ~/.android (la firma debug de Android) y muestra su huella: misma firma, sin tocar build.gradle.
+Dos formas de publicar
+----------------------
+- «Publicar todo»: sube fotos, textos, categorías, productos nuevos y todo lo demás (como siempre).
+- «Solo existencias y precios»: rápido, un solo envío a GitHub. Lee el servidor de pedidos y actualiza en el sitio únicamente precio, oferta, agotado y su visibilidad de los productos que ya están publicados. No sube fotos ni toca nombres, descripciones, horario, etc. Los productos nuevos esperan a «Publicar todo» (el aviso dice cuántos).
+- Los botones están en el aviso de «Tienes cambios sin publicar» y en Cuenta y conexión → Tienda actual.
+
+Restaurar copias muy grandes (700 MB o más)
+-------------------------------------------
+- La app ahora lee la copia directamente del archivo elegido (sin copiarla a una carpeta temporal), así que no necesita espacio libre extra. Si eso falla, usa los métodos anteriores.
+- Probado con zips de ~750 MB: sin comprimir, con tamaños al final (streamFiles), comprimidos y con carpeta delante.
+- Si aun así no se puede leer, el aviso dice qué contiene el archivo o si parece incompleto. Si la app no tiene el módulo nativo activo y la copia pesa más de 300 MB, lo explica en lugar de mostrar «no es una copia».
+
+Versión 9: lector de copias propio
+-----------------------------------
+- Si el lector de zip de Android no ve ninguna entrada, la app usa un lector propio (índice del final del archivo, con soporte zip64). Probado con zips de ~750 MB.
+- Si aun así no se puede, el aviso trae entre corchetes el tamaño del archivo, con qué bytes empieza y cuántas entradas indica su índice.
+
+Servidor de pedidos manda sobre el panel
+----------------------------------------
+- Al traer stock y precios del servidor, un producto marcado como «no disponible» en el panel que el servidor tiene con existencias vuelve a quedar disponible. Precio y existencias se actualizan siempre, esté como esté marcado.
+
+Versión 11
+----------
+- Servidor de pedidos: el estado de la tienda ahora manda también el PRECIO (antes no lo mandaba y por eso los precios nunca se actualizaban). Reemplaza servidor_pedidos.ps1 por el nuevo y reinícialo.
+- Lo que está en el servidor y no en el panel se agrega solo (nombre, SKU, precio y existencias) al traer stock y ventas.
+- Excel de AxisPOS: lo que el archivo no trae (o trae sin cantidad) pasa a 0 / agotado. Solo con la columna de existencias elegida, «actualizar» marcado y un archivo de 20 o más productos. Las categorías con barras («|Grupo|Subgrupo») se limpian.
+- Copias de seguridad: Original, Alta (~1600 px), Media (~1000 px) y Miniaturas; al restaurar (modo web) se puede elegir «tal como vienen», bajar a media o solo miniaturas.
+- Importar fotos de una copia: se añaden Alta (~1600 px) y Media (~1000 px).
+- Imágenes para estados de WhatsApp: calidad Rápida / Normal / Alta, botón Cancelar y menos memoria al generar.
+
+Tasa del dólar desde el servidor (versión 12)
+---------------------------------------------
+- servidor_pedidos.ps1 manda en el estado de la tienda la tasa del dólar que tienes en la casilla «Tasa USD» de la PC (CUP por 1 USD).
+- Al traer stock y ventas (o al publicar con el servidor configurado) el panel toma esa tasa como tasa USD manual. «Probar» también la muestra.
+
+== Versión 13 ==
+- Compartir > crear imagen: 12 estilos nuevos del catálogo clásico (Protagonista, Clásica, Minimal, Franja, Dividida, Oscura, Vibrante, Polaroid, Cinta, Revista, Boutique, Servicio).
+- Catálogo para clientes generado por el propio servidor (sin subir nada desde el panel): http://IP:puerto/tienda. El QR de clientes ahora apunta ahí. Muestra solo productos con cantidad, con foto, precio y nombre del negocio tomados del servidor; el cliente solo escribe su nombre. Requiere el servidor_pedidos.ps1 nuevo (reiniciarlo).
+- Corrección v13: error «esNuevo is not defined» al crear imágenes con los estilos nuevos.
+
+== Versión 14 ==
+- Servidor: sirve las fotos desde la copia de seguridad NUEVA del Catálogo de Productos (catalogo-copia-*.zip) además de la vieja (backup-catalogo-*.zip). Copia el .zip junto al .ps1 y usa "Importar fotos" como siempre; solo lee del .zip las fotos que hacen falta (sirve para copias de 700 MB). De la copia nueva también toma logo, portada, horario, dirección y datos del negocio.
+- Catálogo de clientes (/tienda): mismo diseño del sitio (portada, logo, abierto/cerrado, dirección, WhatsApp, Horario e info), aviso y selector de pago arriba (Transferencia = precio x2, Efectivo, USD calculado desde el efectivo), toca la foto o el nombre para verla en grande, y el cliente solo escribe su nombre.
+- Panel: al "Traer stock y ventas" (y al publicar) se envían al servidor los datos del negocio, logo y portada. En Cuenta y conexión se elige el pago por defecto y el texto del aviso.
+- v14b: catálogo de clientes sin botón WhatsApp, dirección completa y selector de pago rediseñado.
+
+== Versión 15 ==
+- Catálogo del sitio (panel/APK) y /tienda del servidor: la cantidad de cada producto es una casilla editable (se puede escribir 100 directo); nunca pasa de las existencias. El catálogo publicado ahora lleva las existencias de cada producto (hay que volver a publicar).
+
+== Versión 16 ==
+- Compartir > Imagen para estados: elige el precio que se muestra (Efectivo, Transferencia = razón de la tienda o el doble, USD calculado desde el efectivo) y filtro «Disponibles sin foto» con acceso directo al producto para ponerle la foto.
+
+Versión 17
+- Sitio neutro: el catálogo que se publica/comparte toma título, descripción, vista previa (al compartir el enlace) y color SOLO de los datos de cada tienda. Una tienda nueva no hereda nada de otra; sin datos queda «Catálogo» genérico.
+
+Versión 18
+- Crear imagen más rápido en el APK: el logo se decodifica una sola vez (antes en cada tarjeta) y las fotos de los productos se leen del almacenamiento en paralelo (de a 6) y por adelantado, mientras se dibuja la anterior. Se libera la memoria al terminar cada tarjeta/hoja.
+
+Versión 19
+- Al tocar la casilla de cantidad (catálogo compartido y /tienda del servidor) el número se selecciona solo: escribes y reemplaza, sin borrar.
+
+Versión 20
+- Nuevo ajuste (Local > Contacto): «Los pedidos me llegan por» WhatsApp o Mensaje de texto normal (SMS). En SMS el cliente abre su app de mensajes con el pedido escrito y dirigido a tu número (o al que elijas). En ambos casos el pedido se sigue registrando en Firebase y aparece en Pedidos. Hay que volver a publicar para que el sitio tome el cambio.
+
+Versión 21
+- El teléfono del cliente ya no se pide al enviar el pedido (solo el nombre). Solo se pide cuando los pedidos se configuran para que lleguen al propio cliente.
+
+Versión 22
+- El catálogo compartido como archivo se actualiza solo cuando la persona tiene datos: al abrirlo pregunta la versión publicada (unos 15 bytes). Solo si cambió baja un listado liviano de existencias/precios («lite»), la info de la tienda y los productos nuevos (sin fotos de los que ya tiene). Los productos que se acabaron salen como agotados y los quitados desaparecen. Lo guarda para verlo después sin internet.
+- Para usarlo: publicar una vez desde el panel (crea «lite») y volver a generar/compartir el archivo (lleva la dirección de la base). Los archivos viejos siguen funcionando como antes.
+- Cuenta por cobrar: el comprobante sale como venta normal con cliente, teléfono y artículos.
+
+Versión 23
+- La actualización automática del catálogo compartido ahora usa GitHub (no Firebase): al publicar, el panel sube también datos/lite.json (existencias, precios, info de la tienda y productos nuevos de los últimos 45 días). El archivo compartido lo baja con «sin cambios» casi gratis si no hubo novedades.
+- Cuenta por cobrar: vuelve el formato de siempre (CUENTA POR COBRAR / FIADO, firma) y a continuación sale el comprobante de venta normal para quien hace el domicilio.
+- (servidor) El comprobante de domicilio solo sale si en «Notas» de la cuenta por cobrar se escribe la palabra «domicilio» (también al reimprimir desde el historial). Si no, sale solo la cuenta por cobrar de siempre.
+
+Versión 24
+- Al escribir en cualquier campo de texto del panel (nombres, descripciones, notas…) la primera letra pasa sola a mayúscula. No se toca en direcciones web, claves, números, buscadores ni campos que deben ir en minúscula. En el servidor, lo mismo en Gastos / Cuentas por cobrar.
+
+Versión 25
+- Catálogo compartido (archivo) con el aspecto de /tienda: tarjeta «¿Cómo vas a pagar?» (Transferencia / Efectivo / USD) con el aviso de promoción arriba; los precios (tarjetas, vista grande, pedido y total) salen según el método elegido; en la vista grande se ven también los otros precios (Efectivo, ≈ USD en efectivo); «Quedan N» cuando hay pocas unidades; la tarjeta cambia el «+» por − 1 + al agregar; la barra dice «Ver pedido · N productos».
+- Primera vez que se abre el archivo: bienvenida con nombre (obligatorio) → promoción (usa «Nota para el cliente» o, si no hay, un texto automático según la regla de transferencia) → método de pago → «Así de fácil» (3 pasos) → catálogo. Se guarda en el teléfono y no se repite. Los pasos de promoción y pago se omiten si la tienda no tiene precio de transferencia ni USD.
+
+Versión 26
+- Bienvenida del catálogo compartido más cuidada: cabecera con el logo (o iniciales) y nombre de la tienda en su color, tarjeta con pasos animados («Paso 2 de 4»), iconos, botón «← Atrás», saludo con el nombre del cliente (primera letra en mayúscula) y pasos finales en tarjetas.
+
+Versión 27
+- El catálogo compartido recuerda al cliente (nombre, método de pago, pedido, favoritos) y no vuelve a mostrar la bienvenida. Si el navegador no permite guardar (archivo abierto directo desde WhatsApp), sigue funcionando sin errores durante la visita y avisa con un tip en el último paso.
+
+Versión 28
+- Pedidos sin Firebase: el mensaje que manda el catálogo compartido (WhatsApp o SMS) lleva al final la etiqueta [ref:código|productos|moneda|método] y el panel lo lee al pegarlo (Pedidos → «Buscar pedidos» revisa lo copiado, o «Pegar pedido de WhatsApp»). Se recuperan cliente, teléfono, productos y cantidades (los precios los recalcula con TU catálogo), método de pago, entrega a domicilio con zona y costo, dirección y nota. Se pueden pegar varios mensajes juntos.
+- Para volver a ver la bienvenida en un navegador donde ya se completó: añadir #bienvenida al final de la dirección del archivo (o abrirlo en una pestaña privada).
+
+Versión 29
+- Pedidos por GitHub (sin Firebase), cifrados: en Cuenta y conexión → GitHub hay un campo nuevo «Token para recibir pedidos» (segundo token fine-grained, solo de ese repositorio, con Issues: Read and write). Con él, el catálogo compartido (archivo generado de nuevo) deja cada pedido como un «issue» del repositorio, cifrado con la llave pública de la tienda; el panel lo descifra con su llave privada (se crea sola y queda solo en el panel, no va en las copias de seguridad), lo agrega a Pedidos y cierra el issue. Se buscan solos al abrir la app y con «Buscar pedidos». Si el cliente no tiene internet, el pedido queda en cola y se envía al reconectar. El mensaje de WhatsApp/SMS sigue saliendo igual.
+
+
+=== Versión 30 ===
+- Menú: «Mis tiendas» con la tienda activa marcada (toca otra para cambiar) y «Crear otra tienda».
+- Promociones: «% menos» (sale tachado con el precio rebajado en el catálogo, usando la misma oferta de siempre) y «Lleva N, paga M» (2×1, 3×2: se descuenta solo en el pedido). Por categoría o todo, con fecha final opcional y interruptor. Se aplican al publicar; no cambian el precio guardado del producto.
+- Opiniones: promedio y barras por estrellas, filtros Todas / Sin responder / Ocultas, responder, ocultar, eliminar y agregar a mano. El mensaje de WhatsApp de «Entregado» ya pide la opinión.
+- Equipo: lista local de personas (nombre, teléfono, rol) con WhatsApp a un toque; entra en la copia de seguridad.
+- Catálogo compartido: la bienvenida sale SIEMPRE («¡Hola de nuevo, Ana!», con el nombre ya puesto) hasta que el cliente marque «No mostrar de nuevo» en el último paso. #bienvenida la vuelve a activar.
+
+=== Versión 31 (cambia Opiniones y Equipo) ===
+- Opiniones: el cliente deja estrellas + comentario al final del catálogo compartido; llega cifrada por GitHub (como los pedidos). En el panel aparece como «Nueva» y solo se ve al público cuando tú tocas «Publicar» (y publicas). Puedes responder, ocultar y eliminar. Ya no se agregan a mano.
+- Equipo: «Invitar a alguien» (nombre + rol Vendedor/Repartidor) crea un código. La persona lo pega en la pantalla de bienvenida («Tengo un código de equipo»): trae la tienda desde GitHub y ve solo lo que su rol permite (Repartidor: pedidos; Vendedor: pedidos y productos), sin poder publicar. Los pedidos y sus estados se sincronizan entre todos por GitHub.
+- Seguridad: el código incluye un token de tu GitHub y la llave de pedidos. Para cortar un acceso de verdad, cambia el token en «Cuenta y conexión».
+
+Versión 31b: botón «Eliminar» en pedidos Entregados y Cancelados (con confirmación; no vuelven a importarse desde GitHub/WhatsApp).
+
+=== Versión 32 ===
+- Catálogo compartido: la bienvenida usa una marca nueva ("obn:"), así que ya no la oculta la marca vieja que dejaban las versiones anteriores; solo se oculta si el cliente marca «No mostrar de nuevo».
+- Nombres junto a los números: en Local y horarios, campo WhatsApp: «Juan 53 5812 7001 / María 53 5512 7996». El selector «Enviar el pedido a» del cliente muestra «Juan · +5358127001». Se actualiza solo con el catálogo vivo.
+
+=== Versión 33 ===
+- Opiniones sin GitHub de pedidos: si el catálogo no tiene pedidos por GitHub, el cliente envía la opinión por el mismo canal de pedidos (WhatsApp o mensaje) y en el panel se copia el mensaje y se toca actualizar (Opiniones o Pedidos) para guardarla como «Nueva».
+
+=== Versión 34 ===
+- Opiniones: el cliente siempre las envía también por mensaje (WhatsApp/SMS), igual que los pedidos, además de GitHub cuando está configurado. Así llegan aunque el cliente esté sin internet o GitHub falle. En el panel: copiar el mensaje y tocar actualizar. No se duplican (mismo código).
+
+=== Versión 35 ===
+- Opiniones: interruptor «Mostrar opiniones en el catálogo» al inicio de la pantalla Opiniones. Apagado, el catálogo compartido no muestra el bloque ni deja opinar (se aplica al publicar; el catálogo vivo lo recoge solo).
+
+=== Versión 36 ===
+- Catálogo compartido (abierto desde WhatsApp/archivos): la actualización de precios y existencias ya no falla en silencio. Banner con botón «Actualizar ahora» (avisa si no hay conexión o si ya está al día), reintenta al volver a la pantalla, al recuperar internet y cada minuto, sin usar caché, y deduce la dirección de actualización aunque el archivo no la traiga.
+- Recordatorio: las existencias y precios solo llegan al sitio cuando tú publicas desde el panel (las ventas no publican solas).
+
+=== Versión 37 (cosas del catálogo anterior, en el catálogo compartido) ===
+- Tirillas arriba: «🆕 Nuevo en <tienda>» (productos de los últimos 30 días o marcados como nuevos) y «🔥 Más vendidos» (los 10 con más ventas del servidor; si aún no hay ventas, los destacados).
+- Ficha del producto: miniaturas de las fotos debajo de la foto grande (tocas una y salta a esa foto) y «También te puede interesar» (productos de la misma categoría).
+- Archivo compartido: los productos con varias fotos ahora llevan hasta 3 (las extra en tamaño pequeño para no engordar el archivo).
+- Pedido: botón «🖼️ Descargar imagen del pedido» (cotización vertical para móvil, se comparte o se guarda).
+- «🧮 Herramientas» en la cabecera: calibre de cable/breaker con productos de la tienda que sirven, y convertidor de unidades.
+
+=== Versión 38 ===
+- Orden de la tienda: nueva opción «Nombre: A-Z» (y los textos «Precio: menor a mayor / mayor a menor»).
+- Imagen del pedido: ahora es igual a la del catálogo anterior (cabecera oscura con logo redondo, «COTIZACIÓN» en naranja, líneas «1 × producto … CUP 2950», total grande, forma de pago y pie), en ancho de móvil. Los nombres largos pasan a dos líneas.
+
+Versión 39: panel de Herramientas y «Actualizar ahora» del catálogo compartido
+-----------------------------------------------------------------------------
+- Hojas del catálogo (Herramientas, producto, pedido): mientras están abiertas,
+  la página de atrás queda congelada; el dedo siempre mueve la hoja, no el
+  catálogo. Al cerrar, vuelves al mismo punto de la lista.
+- «Actualizar ahora»: si el sitio no responde, prueba automáticamente otras
+  dos rutas del mismo archivo (raw.githubusercontent.com y jsDelivr) y
+  reintenta una vez. El aviso de error ahora dice el motivo real
+  (404 = datos/lite.json no está publicado, tardó demasiado, sin acceso…).
+- Los archivos compartidos nuevos llevan dueño/repo/rama del sitio para esas
+  rutas de respaldo. Hay que VOLVER A GENERAR el catálogo compartido y
+  PUBLICAR el sitio una vez desde el panel para que datos/lite.json exista.
+
+Versión 40: «Actualizar ahora» ahora también trae descripciones
+---------------------------------------------------------
+- Antes, datos/lite.json solo llevaba existencias, precios y ofertas. Las
+  descripciones, nombres, categorías y orden NO viajaban, así que el botón
+  decía «sin cambios» aunque hubieras editado textos. Ahora sí van.
+- Si el sitio principal no responde, el aviso lo dice y explica por qué.
+- Hay que PUBLICAR el sitio una vez con esta versión para que lite.json
+  incluya los textos.
+
+Versión 41: «Actualizar ahora» más claro
+----------------------------------
+- Si el sitio principal (github.io) no abre en el teléfono pero la copia de
+  respaldo sí, ya no se muestra como problema: dice «Ya estás al día».
+- La app recuerda qué ruta funcionó y la prueba primero la próxima vez.
+
+Versión 42: copia de seguridad conserva la llave de pedidos
+-----------------------------------------------------------
+- La copia ahora incluye la llave que descifra los pedidos de los catálogos
+  ya enviados. Al restaurar en una instalación nueva se recupera esa llave.
+  NO compartas el .zip de la copia con nadie (contiene esa llave).
+- Siguen fuera de la copia: el token de GitHub y las claves de otros servicios;
+  hay que volver a escribirlos tras restaurar.
+
+Versión 43: comprobación de la firma al compilar
+------------------------------------------------
+- El workflow ahora tiene el paso «Verificar firma del APK»: en el log de
+  Actions muestra la huella de debug.keystore y la del APK compilado, y dice
+  «FIRMA OK» si coinciden. Huella esperada de este debug.keystore (SHA-256):
+  69:79:01:16:D4:A1:BB:21:52:61:3D:60:F7:B5:C0:DE:AD:5D:92:3F:4F:5E:A7:26:DD:FE:71:16:9B:D9:78:0F
+
+Versión 44: arreglo del fallo «Compilar APK» (BUILD FAILED en 3 s)
+-----------------------------------------------------------------
+- El paso «Firma fija» tenía un segundo comando que metía la línea
+  «signingConfig signingConfigs.debug» dentro del propio bloque
+  signingConfigs.debug de build.gradle, y Gradle fallaba al leerlo. Se quitó:
+  con el bloque signingConfigs.debug basta, el tipo «debug» lo usa solo.
+- Si el APK vuelve a fallar, el paso «Resumen del error» muestra al final las
+  líneas «What went wrong» ya recortadas, para no tener que buscar en el log.
+
+=== Versión 45 (sobre tu versión 44) ===
+- Productos: nuevo filtro «Disponibles sin foto (n)», igual al de Compartir.
+- Productos → ⋮ → «Seleccionar productos»: marcas varios y pulsas «Etiquetar» (ej.: taladro, broca, tape). «Añadir» o «Quitar estas». Las etiquetas salen en la lista (#taladro) y también se buscan. Se aplican al publicar / generar el archivo.
+- Catálogo: «También te puede interesar» usa primero los productos con etiquetas en común (×10) y después la misma categoría (+1). La búsqueda del cliente también encuentra por etiqueta.
+- Catálogo: lo que ya sale en las tiras de arriba (Nuevo, Más vendidos, Destacados) ya no se repite en «Todos los productos».
+- Fotos del catálogo compartido: en la ficha del producto, cada foto tiene 👁 (se publica) / 🚫 (oculta). Siempre queda al menos una. Vale para el archivo compartido y el sitio.
+- Visitantes: cuando el cliente ya escribió su nombre, el catálogo avisa (cifrado, por GitHub, 1 vez cada 12 h). Si estaba sin conexión, queda en cola y sale cuando se conecte. Se ven en Menú → Opiniones → filtro «Visitantes» (nombre, teléfono si lo puso, número de visitas, última visita, botón WhatsApp). Requiere tener pedidos por GitHub configurados.
+
+=== Versión 46 ===
+- Compartir → Catálogo para compartir: después de elegir la calidad aparece «Fotos por producto»: «Una sola foto» (la principal, archivo más liviano) o «Galería» (hasta 3 fotos con miniaturas). Solo pregunta si hay productos con varias fotos. Respeta las fotos que ocultaste (🚫) en cada ficha.
+
+=== Versión 47 ===
+- Catálogo: las tiras (Nuevo, Más vendidos, Destacados, También te puede interesar) ahora se nota que se deslizan: las tarjetas son un poco más angostas y se asoma la tercera, cada tira dice «Desliza ›» y la primera vez que aparece en pantalla se mueve un poquito y vuelve.
+
+=== Versión 48 ===
+- Arreglo en las tiras del catálogo (v47): el título de cada tira se montaba sobre las tarjetas de la tira anterior y la primera tarjeta quedaba pegada al borde. Corregido.
+
+=== Versión 49 ===
+- Tarjetas de las tiras y de la lista vuelven al tamaño y a la forma de la foto que tenían antes (v46). Se mantiene el arreglo de títulos montados y el «Desliza ›».
+
+=== Versión 50 ===
+- «Desliza ›» ahora es un botón llamativo (color de la tienda, flecha que late). Al tocarlo la tira corre sola hasta el final; si el cliente la toca, se detiene. Al llegar al final el botón dice «‹ Inicio» y vuelve atrás.
+
+=== Versión 51 ===
+- Aviso que corre: Mi tienda → campo «Aviso que corre arriba del catálogo». Vacío = no sale. Sale como cinta con el color de tu tienda, arriba de todo.
+- Estadísticas: Menú → Opiniones → filtro «Estadísticas». Muestra (1) lo que buscaron y no encontraron, (2) productos que se ven mucho y se agregan poco, (3) pedidos que dejaron a medias. Los catálogos compartidos mandan estos datos (sin nombres, cifrados, por GitHub, como mucho cada 6 h y al cerrar). Hace falta tener pedidos por GitHub. Solo cuentan los catálogos generados con esta versión.
+- Instalar como app: en el catálogo publicado en la web (https), si el teléfono lo permite aparece una barra «Instalar»; en iPhone, la indicación de «Añadir a pantalla de inicio». Se puede cerrar (no vuelve en 14 días). En el archivo compartido (HTML suelto) no sale, porque ahí no se puede instalar.
+
+=== Versión 52 ===
+- Búsqueda tolerante en el catálogo: si no hay coincidencia exacta, encuentra plurales (tornillos/tornillo), letras parecidas (vombillo = bombillo, cabel = cable) y errores de 1-2 letras. Avisa «No encontré … tal cual; estos se parecen». Lo exacto siempre sale primero y solo cuenta como «no encontrado» en Estadísticas lo que ni así aparece.
+- Compartir → Código QR → «Cartel para imprimir»: hoja vertical (A4/A5) con tu logo, nombre, QR grande, enlace y WhatsApp, lista para pegar en el local. (Ya existían «Descargar QR» e «Imagen para estados de WhatsApp» en Compartir.)
+
+=== Versión 53 ===
+- Compartir → Crear archivo → primer cuadro: dos opciones nuevas arriba. «Que no pase de 10 MB (WhatsApp)» prueba de la mejor a la peor calidad hasta que quepa; «Que no pase de 1 MB (mensaje / MMS)» usa miniaturas o, si hace falta, sin fotos. En ambas va una sola foto por producto. Al terminar dice cuánto pesó y con qué calidad quedó.
+
+=== Versión 54 ===
+- Pedidos por mensaje (SMS): el mensaje del pedido ahora sale corto y en texto simple (sin acentos, sin emojis ni símbolos raros). Así el teléfono lo manda como mensaje normal y no lo convierte en MMS (que en muchos teléfonos se queda «cargando»). Mide 2-3 mensajes como máximo; si hay muchos productos pone solo la cantidad y el [ref:…] lleva el detalle completo. El panel lo lee igual (nombre, teléfono, dirección, pago, nota y productos).
+- Solo cambia el canal «mensaje»; el de WhatsApp queda como estaba.
+
+=== Versión 55 (sobre la 54, que incluye todo lo de la 52) ===
+- Disponible = tiene existencias (mayor que 0). Ya no cuenta el interruptor «Disponible»: sin existencias cargadas o en 0 = agotado. Vale para Productos (filtros y conteos), Compartir, el archivo compartido y el sitio; las existencias vienen del servidor o del Excel como siempre.
+- Catálogo compartido: lleva solo lo que tiene existencias (ya no pregunta por los agotados). Con datos/WiFi: lo que se agota se quita solo y lo que se repone o llega nuevo vuelve a salir (aunque el archivo se haya hecho cuando estaba agotado). Hay que publicar/actualizar desde el panel para que el sitio lo sepa.
+- Fotos: si cambias fotos de un producto, al publicar el archivo compartido las actualiza cuando el cliente tiene datos/WiFi (las fotos nuevas se bajan del sitio).
+- Enviar el pedido a: ahora son botones con nombre y número, con la frase «elige uno de N números», en vez de la lista desplegable.
+
+=== Versión 56 ===
+- El botón del carrito ahora dice «Descargar imagen de prefactura (sin enviar)». Y el total largo (ej.: «25,83 USD (23 250 CUP en efectivo)») ya no se pega a la palabra «Total».
+
+=== Versión 57 ===
+- Compartir → Crear archivo: quitadas las dos opciones de arriba («Que no pase de 10 MB» y «de 1 MB»); quedan las calidades de siempre.
+- Productos → ⋮ → «Ordenar por categorías»: junta todos los productos por categoría, en el orden de tus categorías (Menú → Categorías), respetando el orden que ya tenían dentro de cada una; los que no tienen categoría van al final. Pide confirmación.
+
+Versión 58
+- Productos → ⋮ → Seleccionar productos: nuevo botón «Categoría» para asignar una categoría a todos los marcados (o dejarlos sin categoría).
+- Equipo: nuevo rol «Administrador» (ve todo el panel, puede publicar, y tiene «Salir del equipo» en el menú).
+- Crear imagen: nombre y precio más grandes en todos los estilos; corregidos precios cortados o tapados en boutique, polaroid y minimal (Protagonista, Cinta, Foto grande y Oferta quedan como antes).
+
+Versión 59 (sobre la 58-fixed)
+- CREAR IMAGEN no se generaba: faltaba una función (esNuevo) en el panel y las tarjetas fallaban. Corregido. Además, si el teléfono no deja descargar directo, ahora muestra la imagen para guardarla con pulsación larga (botón Descargar incluido). Igual en la imagen de prefactura del catálogo.
+- Pedidos que no llegaban (o llegaban tarde) a la app: (1) en el catálogo, si un pedido entraba mientras se enviaban visitas/estadísticas, la cola se pisaba y el pedido se perdía o esperaba; ahora siempre se toma el primero de la cola actual y los pedidos van al frente, con reintento a los 4 s. (2) Si GitHub limitaba por muchas peticiones seguidas, el pedido se descartaba; ahora se reintenta (cada minuto y al abrir) y el que falla pasa al final. (3) El panel solo leía los últimos 100 avisos y las visitas/estadísticas podían tapar los pedidos; ahora lee varias páginas y procesa primero los pedidos. (La apertura de WhatsApp/mensajes sigue igual de rápida, sin espera.)
+- Tarjetas en vertical: nombre y precio más grandes; el teléfono largo se achica y ya no se monta sobre el QR ni sobre el precio; precio de «Dividida» ya no se corta.
+
+Versión 60
+- Fotos que no salían en el catálogo compartido (productos nuevos o con foto cambiada): al publicar «solo existencias y precios» no se subían las fotos nuevas, así que el catálogo compartido no tenía de dónde bajarlas y mostraba solo la inicial. Ahora ese publicar sube también (hasta 40) las fotos nuevas o cambiadas de los productos recientes, y las incluye en datos/lite.json. «Publicar todo» ya las subía.
+- También: productos nuevos que llegan con foto del servidor/Excel o que ya tienen foto en el sitio (sin foto propia en el panel) ahora llevan esa foto en datos/lite.json; antes el catálogo compartido solo conocía las fotos subidas desde el panel.
+
+Versión 61
+- Fotos de productos nuevos/cambiados en el catálogo compartido: cada foto en datos/lite.json ahora lleva rutas alternas del mismo archivo (raw.githubusercontent.com y jsdelivr, además del sitio). Si la del sitio no carga (GitHub Pages tarda, dirección base distinta, etc.), el catálogo prueba las otras antes de dejar la inicial. REQUIERE volver a generar el catálogo compartido (el reintento va dentro del archivo) y publicar desde el panel.
+
+Versión 62
+- Fotos en el catálogo compartido: los productos nuevos o con foto cambiada que no traen foto en datos/lite.json ahora la toman de datos/catalogo.json, el mismo archivo que usa el sitio web (con rutas alternas raw/jsdelivr). Se guarda en el teléfono para verla sin conexión. REQUIERE: publicar desde el panel (Publicar todo) y generar el catálogo compartido de nuevo.
+
+Versión 63
+- Opiniones del catálogo: botón «Ver las N opiniones» / «Ver menos» (antes solo se veían 3).
+- Compartir → «App (APK) para clientes»: sube el catálogo (con fotos livianas) a la carpeta apk-cliente de tu repositorio del sitio, junto con un flujo de GitHub Actions (.github/workflows/apk-cliente.yml) que compila el APK y lo publica en Releases. Enlace fijo para mandar por WhatsApp: https://github.com/USUARIO/REPO/releases/latest/download/catalogo.apk (tarda 6-8 min la primera vez). La app es el mismo catálogo compartido: se pone al día sola (precios, existencias, productos nuevos y fotos) y los pedidos salen por WhatsApp. Para actualizar el contenido base de la app, vuelve a pulsar el botón. REQUIERE que el token de GitHub tenga permiso «workflow» (token clásico) o «Workflows: lectura y escritura» (token de grano fino) y que el repositorio sea público.
+
+Versión 64: al crear la app (APK) se comprueba primero la conexión con GitHub y, si rechaza el token, se indica el repositorio y qué hacer; el token se limpia de espacios.
+
+Versión 65
+- Herramienta de calibre de cable: ahora sí encuentra breakers aunque el nombre diga «40A», «32 A», «63A», etc. (antes solo buscaba el número como palabra separada y fallaba). Se ampliaron los amperajes reconocidos (16, 32, 63…) y se busca el breaker más cercano disponible (primero mayor, luego menor).
+- Prefactura en el catálogo / APK de clientes: mejorada la descarga. Si el móvil no permite descargar solo, se muestra la imagen a pantalla completa con instrucciones claras («mantén pulsada la imagen → Descargar/Guardar imagen») y un botón grande. Funciona mejor dentro de la APK.
+
+- Prefactura (APK clientes): ahora usa los plugins nativos de Capacitor (Share + Filesystem). Al pulsar «Descargar imagen de prefactura» se abre el menú nativo de Android para Guardar en Descargas, compartir por WhatsApp, etc. Si no está disponible, se muestra la imagen a pantalla completa con instrucciones claras.
+
+Versión 66
+- App (APK) para clientes más rápida: las fotos ya no van pegadas dentro del HTML (texto gigante), sino como archivos sueltos en www/img. La app abre casi al instante, la lista carga miniaturas ligeras y la foto grande solo se lee al abrir el producto.
+- Mejor calidad: la foto grande pasa de 700 px a 1000 px (calidad .78) y las miniaturas se mantienen. Las fotos de versiones anteriores que ya no se usan se borran de apk-cliente/www/img al generar.
+- Revisada la versión 65 (calibre de breakers y descarga de prefactura): sin errores de sintaxis en panel ni catálogo.
+
+Versión 67
+- Restaurar copia en la APK: ahora se puede elegir la calidad de las fotos (Tal como vienen / Bajar a media ~1000 px), igual que en el navegador.
+- Arreglo de calidad: al restaurar una foto, se borraban solo la foto base pero NO las versiones livianas (700/1000/1600 px) que la app ya había hecho para el catálogo; por eso el catálogo seguía usando la vieja de menos calidad. Ahora se borran y se rehacen desde la foto restaurada. (Cambio en el módulo nativo: REQUIERE compilar la APK de nuevo.)
+
+Versión 68
+- Pedidos del panel -> servidor de la PC: al sincronizar con el servidor, los pedidos Nuevos del panel se envían a la PC y salen en «Cuentas y gastos» → pestaña nueva «Pedidos» (Confirmar, Cancelar, Imprimir en la térmica, Eliminar). Lo que se haga en la PC se aplica en el panel en la siguiente sincronización (confirmado, cancelado o eliminado). Requiere el servidor_pedidos.ps1 nuevo (ruta POST /api/tienda/pedidos).
+
+Versión 69
+- Pestaña «Pedidos» de la PC: cada producto sale con su SKU entre corchetes. Los pedidos ya enviados antes se completan solos con el SKU en la siguiente sincronización.
+
+Versión 70
+- App (APK) para clientes: ya no se sube debug.keystore al repositorio (GitHub lo trataba como secreto: «Repository rule violations found / Secret detected in content»). La llave de firma ahora se crea en la compilación y se guarda en un Release llamado llave-apk para que las actualizaciones se instalen sobre la anterior.
+- Si GitHub vuelve a bloquear algo por contener un secreto, el aviso dice el nombre del archivo.
+
+Versión 71
+- App (APK) para clientes: solo se suben las fotos nuevas o cambiadas. Cada foto lleva como nombre la huella de su contenido; las que ya están en GitHub no se vuelven a subir y las que ya no se usan se borran. La primera vez sube todas; después solo lo que cambió.
+
+Versión 72
+- App (APK) para clientes 100% sin conexión: las fotos que en el panel solo tenían enlace web (no estaban guardadas en el teléfono) se bajan al crear la app y se incluyen dentro; así ninguna foto espera a tener internet. Si alguna no se puede bajar, el panel avisa cuántas.
+
+Versión 73
+- Catálogo compartido: la bienvenida ahora pide también el teléfono (WhatsApp) del cliente, debajo del nombre; se valida (mínimo 8 dígitos), se recuerda para la próxima vez y viaja con el pedido y la visita.
+
+Versión 74
+- A pedido de José, de forma temporal: el token de pedidos ya no se escribe seguido dentro del catálogo/app (va partido en trozos de 6 caracteres) para que la protección de secretos de GitHub no bloquee la subida de la app de clientes. El catálogo lo vuelve a unir al enviar el pedido. Ojo: el token sigue siendo legible para quien abra la app; debe ser un token con permiso SOLO de Issues y solo para ese repositorio.
+
+Versión 75
+- Catálogos compartidos como archivo que no se actualizaban / productos que quedaban sin foto: la dirección del sitio podía quedar sin «https://» (si se escribió así en Ajustes), y el archivo intentaba bajar datos/lite.json de una dirección inválida. Ahora siempre se completa con https:// (panel y catálogo).
+- Al ponerse al día, el catálogo ya NO cambia la foto que trae por una foto de internet salvo que esa foto de verdad haya cambiado en el panel, y aun así solo si la nueva se puede abrir; si no, se queda con la que ya tenía. Los productos recientes ya no se marcan para «re-bajar» fotos.
+- «Publicar existencias y precios» ahora también revisa qué fotos existen realmente en el sitio y vuelve a subir las que falten de productos nuevos.
+
+Versión 76
+- El catálogo compartido decía «al día» aunque el archivo datos/lite.json del sitio estuviera viejo (lo de «al día» solo significaba que pudo conectarse). Causa: «Publicar existencias y precios» solo renovaba lite.json cuando cambiaban datos del sitio web; si el sitio ya estaba igual (o lite.json falló antes), los catálogos compartidos se quedaban con existencias viejas para siempre. Ahora lite.json se renueva SIEMPRE al publicar existencias y precios.
+- Si lite.json no se puede preparar/publicar, ahora se avisa con el motivo (antes fallaba en silencio).
+- El aviso del catálogo ahora dice «Al día con el sitio · última publicación: fecha y hora» (la de la última publicación, no la hora de conexión).
+
+Versión 77
+- Causa probable de «al día» falso en catálogos compartidos: si el catálogo alguna vez bajó los datos por jsDelivr (CDN), recordaba esa vía y la usaba SIEMPRE primero; jsDelivr guarda copias de la rama hasta 12 horas, así que seguía mostrando existencias viejas y decía «al día». Ahora: el catálogo ya no recuerda jsDelivr (queda como último recurso) y el panel, después de «Publicar todo» o «Publicar existencias y precios», le pide a jsDelivr que olvide datos/lite.json y datos/catalogo.json. Esto también ayuda a los catálogos ya enviados.
+
+Versión 78
+- Catálogo/app: si una foto cambia o es nueva en el sitio y NO se puede abrir (no existe en el sitio, sin conexión, etc.), ahora se conserva la foto que el catálogo o la app ya tenía; ya no se queda el producto en blanco. (Solo aplica a catálogos y apps generados con esta versión; hay que volver a generar la app/catálogo.)
+
+Versión 79
+- La limpieza de jsDelivr (purge) se repite 4 s, 20 s, 1 min y 3 min después de publicar, porque pedirla justo al terminar podía llegar antes de que GitHub tuviera el archivo nuevo y jsDelivr volvía a guardar la copia vieja. (Probado por José: la dirección purge.jsdelivr.net responde «finished».)
+
+Versión 80
+- Actualización liviana: al publicar, el panel ahora también sube datos/v.json (≈20 bytes, solo el número de versión). Los catálogos/apps nuevos consultan primero ese archivito cada minuto y solo bajan datos/lite.json (el archivo con los cambios) cuando de verdad hay una publicación nueva. Si v.json no existe, usan lite.json como antes. Hay que volver a generar el catálogo/app, y publicar una vez con esta versión.
+
+Versión 81
+- Catálogo en archivo/app: las tarjetas de la lista usaban la miniatura (la pequeña) en lugar de la foto normal que ya viene dentro del archivo, y por eso se veían borrosas. Ahora usan la foto normal (la miniatura queda solo para listas pequeñas y la cesta). No aumenta el tamaño del archivo.
+
+Versión 82
+- App, «Calidad de las fotos = Original»: la foto solo se guardaba tal cual si el archivo declaraba exactamente tipo jpeg/webp/png; si el selector de Android no daba el tipo (vacío) o daba «image/jpg», se recomprimía a 97 % y se achicaba la miniatura. Ahora, con «Original», siempre se pasa el archivo a Java, que mira los bytes reales y lo guarda sin tocar; si es otro formato (HEIC) lo convierte con calidad 100. También se acepta «image/jpg» en el camino sin plugin.
+- Nota: las fotos que ya estaban guardadas no cambian; hay que volver a poner la foto (o importarla de nuevo) para que quede en Original.
+
+Versión 83
+- App, «Original»: ya no se usa el plugin de Java para guardar la foto. Con «Original» la app usa exactamente el mismo camino que el navegador (el archivo se guarda byte por byte, reconociendo JPG/PNG/WebP por sus primeros bytes y no por el tipo que declare el teléfono). Java queda solo para las demás calidades (Mínima…Extrema), donde sí reduce. Probado: el archivo guardado pesa igual que el original con tipo jpeg, vacío o image/jpg.
+
+Versión 84
+- Las tarjetas «Clásica» y «Servicio» (Compartir y Catálogo WhatsApp) ahora se dibujan con el diseño de «Foto grande»: fondo desenfocado con la foto, logo y nombre arriba, etiqueta de categoría, título con la última palabra en color, foto con marco, precio en caja blanca y teléfono/dirección abajo.
+
+Versión 85
+- Corrección de la v84: «Clásica» vuelve a ser la tarjeta oscura de siempre (la de la bisagra). «Servicio» conserva su diseño (la de las escobas) pero con los colores de la Clásica: fondo con la misma foto desenfocada y oscurecida, letras blancas, color de acento en la primera palabra del título, la pastilla de categoría, el círculo del teléfono y la etiqueta PRECIO, y precio en caja blanca.
+
+Versión 86
+- Tarjeta Clásica: tipografía serif, nombre y precio con el tamaño de la foto de referencia, letras (categoría, última palabra, subrayado, PRECIO) en degradado verde→amarillo.
+
+Versión 87
+- Tarjetas/anuncios: «Alta calidad» ahora genera la imagen en HD real (2160 px de ancho; vertical 2160x3840) en todos los estilos. Normal y Rápida siguen a 1080 px.
+
+Versión 88
+- Tarjeta Clásica: círculo del teléfono y última palabra del nombre en verde puro (#00ff00) como la referencia; logo más grande (~134 px) y nombre de la tienda más grande.
+
+Versión 89
+- APK: las copias livianas de las fotos (catálogo compartido y miniaturas) se reducen con realce de nitidez y +6 de calidad WebP. La primera vez que se arma un catálogo se borran las copias livianas viejas y se rehacen. Después: Publicar todo.
+
+Versión 90
+- Corregido: en el APK, al ver la lista de productos la miniatura se guardaba en memoria como si fuera la foto grande, y por eso el visor de fotos y las tarjetas de Compartir salían borrosos. Ahora cada tamaño se lee de su archivo.
+
+Versión 91
+- Tarjetas más rápidas en el APK: fondo desenfocado sin ctx.filter (reducción y estirado), fotos decodificadas ya reducidas al tamaño de la tarjeta.
+- Carga de fotos en lote: 3 a la vez (el orden se conserva).
+- Ofertas con fecha de fin: la caja del precio muestra «TERMINA EN N DÍAS / TERMINA MAÑANA / ¡ÚLTIMO DÍA!» en las tarjetas Clásica y similares; la etiqueta OFERTA va a la esquina derecha en la Clásica.
+- Catálogo del cliente: botón de micrófono para buscar por voz (solo si el navegador lo permite).
+
+Versión 92
+- Catálogo del cliente: la imagen de prefactura ahora tiene formato de ticket de caja (papel blanco, letra de ticket, líneas punteadas, «cantidad x precio   total» por producto, SUBTOTAL, ENTREGA, TOTAL en la moneda de la tienda y TOTAL USD).
+- Listado «Tu pedido»: cada producto muestra «cantidad × precio = total».
+
+Versión 93
+- Catálogo del cliente: listado «Tu pedido» con más aire (nombre, cantidad × precio y total en líneas separadas), total más legible, y buscador con micrófono sin apretarse.
+
+Versión 94
+- Quitada la búsqueda por voz (micrófono) del catálogo del cliente.
+
+Versión 95
+- Prefactura: letra más grande y en negrita, logo y franja con el color de la tienda, frase y dirección, y despedida («¡Gracias por tu compra!» + WhatsApp). Imagen más nítida (x3).
+
+Versión 96
+- Prefactura: sin franja de color arriba ni borde de color alrededor del logo.
+
+Versión 97
+- Precio por cantidad: en Promociones, tipo «Precio por cantidad (cada N a precio P)». Ej.: cada 50 a 480. Si el cliente pide 55, se cobran 50 × 480 + 5 × precio normal. Se anuncia en la tarjeta y en el detalle del producto, y el carrito y la prefactura muestran el desglose. Publica con «Publicar todo» para que lo vea el catálogo.
+- Segundo plano (APK): mientras se generan imágenes (o se publica/restaura) la app arranca un servicio con notificación y mantiene el procesador despierto, así no se interrumpe al salir de la app o apagar la pantalla. Pide permiso de notificaciones la primera vez.
+
+Versión 98
+- Promociones: en «Aplica a» ahora también se puede elegir un solo producto (además de todos o una categoría). Sirve para %, «Lleva N, paga M» y precio por cantidad.
+
+Versión 99
+- Generación de imágenes: el JPG de cada tarjeta se codifica mientras se dibuja la siguiente (menos espera). Debajo del resultado aparece una línea con el tiempo total y su reparto (fotos · diseño · JPG) para ubicar qué parte tarda en el teléfono.
+
+Versión 100
+- App del cliente: al abrir por primera vez ya no parpadea el catálogo antes de la bienvenida (la bienvenida con el logo se muestra primero, sin destello).
+- Productos nuevos primero en el orden normal de la lista.
+- El precio de las tarjetas se mantiene en una sola línea («750 CUP»). Publica con «Publicar todo» y vuelve a crear la app para verlo.
+
+Versión 101
+- Escena con IA (Gemini): en el editor de producto, «Mejorar foto» ahora tiene la opción «Escena con IA (Gemini)» (aparece si en Cuenta y conexión elegiste Gemini y pusiste la clave). Escribes opcionalmente la escena (cocina moderna, taller…), Gemini genera la foto con el mismo producto, tú la ves y eliges Usar o Descartar. Se agrega como foto principal y la original se conserva. Modelo: gemini-2.5-flash-image (si no existe prueba la versión preview). Necesita internet y que tu clave permita imágenes (puede requerir facturación en Google AI Studio).
+
+Versión 102
+- Catálogo compartido / APK del cliente: en el carrito aparecen avisos con barra: «Te faltan X para entrega gratis» (se configura en Menú → Local y horarios → «Entrega gratis desde») y «Te faltan N de «producto» para completar 50 y pagarlas a 480 c/u (ahorras …)» cuando el cliente está cerca del precio por cantidad. Al llegar al monto, la entrega sale «Gratis 🎉» en el total, el mensaje y la prefactura.
+- Búsqueda con sinónimos: Menú → Apariencia → «Sinónimos de búsqueda». Una línea por grupo: fosforera = encendedor = candela.
+- Clientes: Menú → Clientes. Se arma sola con los pedidos (mismo teléfono = mismo cliente): cuántos pedidos, cuánto ha comprado, qué compra más, historial, «Pendiente por cobrar» con recordatorio por WhatsApp y una nota.
+- Publica con «Publicar todo» (y vuelve a crear la APK del cliente) para que el catálogo muestre los avisos y los sinónimos.
+
+Versión 103
+- Quitado: avisos de progreso del carrito («te faltan X para entrega gratis» / «lleva N y ahorra») y el ajuste «Entrega gratis desde». Los precios por cantidad siguen funcionando.
+- Al tocar «Confirmar» en un pedido se abre WhatsApp con el mensaje al cliente: pedido confirmado y armado, listo para recoger (con dirección del local) o, si es a domicilio, que se coordina la entrega. Solo falta tocar Enviar.
+- «🔔 Avísame cuando llegue»: en un producto agotado el cliente deja nombre y teléfono; te llega por WhatsApp. Pega el mensaje con «Sincronizar pedidos» y aparece en Clientes → «Esperan que llegue», agrupado por producto, con botón Avisar cuando lo repongas.
+- Publica con «Publicar todo» y recrea el APK del cliente para que tengan el botón nuevo.
+
+Versión 104
+- Arreglo urgente: en la 103 quedó un resto del código de las barras de progreso que rompía el carrito del catálogo compartido (al agregar productos no salía «Ver pedido»). Corregido y probado: sale «🛒 Ver pedido», se abre el pedido y el botón «Avísame cuando llegue» aparece en los agotados.
+
+Versión 105
+- Catálogo del cliente: las miniaturas de los productos se guardan en el teléfono (la primera vez se bajan, después salen al instante y sin gastar datos), y al tocar «Actualizar» ya no se vuelven a pintar/bajar todas las fotos si no cambiaron. La foto grande (al abrir el producto) sigue bajándose normal.
+
+Versión 106
+- Catálogo del cliente: si ya compró antes, arriba sale «¿Lo de la vez pasada otra vez?» con lo que llevó (se agrega con +, y se oculta con ✕).
+- Botón «🔔 Avísame cuando llegue» arriba de todo: el cliente escribe lo que busca + nombre + teléfono; te llega por WhatsApp. Cuando el producto aparece con existencias, el catálogo le muestra «¡Ya llegó lo que buscabas!» al abrirlo (también para los productos agotados donde pidió aviso).
+- Al armar el pedido sale «Otros clientes también llevan» (según lo que compraron juntos tus clientes; si no hay datos, los más vendidos).
+- Panel: Clientes → «🔎 Lo que andan buscando» (pega el mensaje con «Sincronizar pedidos»; marca «Ya hay» si lo tienes y botón Avisar).
+- Panel: en el historial de un cliente, toca cualquier pedido y se abre el detalle completo (con sus botones).
+- Publica con «Publicar todo» y recrea el APK del cliente.
+
+Versión 107
+- «Avísame cuando llegue» (por producto y el de arriba del catálogo) ya NO abre WhatsApp: el aviso viaja a tu panel por la nube, igual que los pedidos (cifrado, por GitHub), y aparece al tocar actualizar en Pedidos (Clientes → «Esperan que llegue» / «Lo que andan buscando»). Si el catálogo no tiene la nube configurada, usa el mensaje como antes.
+- Al tocar «Confirmar» un pedido, el mensaje al cliente sale por el mismo canal que tienes en Local y horarios → «Los pedidos me llegan por» (SMS o WhatsApp). Por SMS va sin tildes ni emojis para que entre en un solo mensaje.
+
+Versión 108
+- Arreglo al publicar: si una foto guardada en el teléfono no se puede leer (salía «Se subieron 0 de 5 fotos… undefined»), ya no se frena toda la publicación: se intenta volver a codificar la foto y, si tampoco se deja, se salta y al final te dice qué productos tienen esa foto dañada para que la vuelvas a poner. El mensaje de error ya no sale «undefined».
+
+Versión 109
+- Catálogo del cliente: quitado el aviso «¿Lo de la vez pasada otra vez?». Se mantienen «Avísame cuando llegue», «Ya llegó lo que buscabas» y «Otros clientes también llevan».
+- Los botones «Mensaje» y «Cómo llegar» ya no salen en azul con subrayado en el tema oscuro.
+
+Versión 110
+- Opciones con foto: en la ficha del producto, cada opción (color, sabor…) tiene una tira de fotos del producto; toca una para enlazarla (otra vez la quita). En el catálogo el botón de la opción muestra su miniatura y, al elegirla, la galería salta a esa foto (también en el pedido). Las fotos de las opciones viajan siempre en el catálogo compartido, aunque lo generes con «Una sola foto».
+- Local y horarios → «Pedido mínimo» (tarjeta propia): monto mínimo del total de productos (sin contar la entrega) para poder enviar un pedido. Si el total de los productos no llega, el cliente ve cuánto le falta y no puede enviarlo.
+- Botón «Avísame cuando llegue» ya no se desborda de la pantalla.
+- Pedidos → servidor de la PC: un pedido que se confirmaba antes de haberse enviado al servidor nunca llegaba. Ahora se envía aunque esté Confirmado (sin haberse entregado), y al tocar «Confirmar» se manda al servidor en el momento.
+
+Versión 111
+- Aviso «¡Ya llegó lo que buscabas!»: ahora es una tarjeta con borde de color, foto grande, nombre, precio y botón «+ Agregar», legible en tema claro y oscuro. Lo mismo para «Otros clientes también llevan».
+- Ficha del producto: las opciones (color, talla…) ya no llevan minifoto; la foto de la opción solo sale arriba, en la galería. Al tocar una opción la galería se desliza a su foto; y al deslizar la galería (o tocar una miniatura de arriba) se marca la opción que corresponde a esa foto. Las fotos de la galería cargan siempre (sin carga diferida) para que no se quede una foto equivocada.
+
+Versión 112
+- Catálogo: «Transferencia» (y los otros métodos de pago) ya no se salen del botón; las tres opciones se reparten el ancho y la letra se ajusta al tamaño de la pantalla (probado en pantallas de 320 y 360 px).
+
+Versión 113
+- Empezar de cero con tu catálogo compartido: en la pantalla de bienvenida (panel sin tiendas) hay un enlace «Empezar desde un catálogo compartido (.html)». Eliges el archivo y el panel crea tu tienda con sus productos, fotos, opciones (con la foto de cada una), categorías, precios, existencias, ofertas y los datos de tu sitio (nombre, colores, logo, portada, horarios, pagos, zonas, tasas, pedido mínimo, WhatsApp). Si el catálogo trae el repositorio del sitio, queda puesto en Conexión y solo falta tu token para publicar.
+- También en «Excel → Elegir archivo»: acepta ese .html y añade los productos que no tengas (los que ya existen no se tocan).
+
+Versión 114
+- Catálogo: la foto grande de la ficha ahora también se guarda en el teléfono (como la miniatura): la primera vez baja, las siguientes sale al instante aunque cambies de pantalla o cierres el catálogo.
+- Catálogo: «📋 Mis pedidos» (junto a «Avísame cuando llegue», aparece al enviar el primer pedido): lista los últimos 20 pedidos de ese teléfono con fecha, productos, total y estado, y «Pedir otra vez» los vuelve a poner en el carrito.
+- Catálogo: al enviar un pedido sale arriba un aviso «Tu pedido #… ya fue enviado» (con «Recibido por la tienda» cuando llegó a tu panel por la nube). Si el cliente arma el mismo pedido en las 2 horas siguientes, el carrito le avisa y el botón pide una segunda pulsación para enviarlo otra vez.
+
+Versión 115
+- Catálogo: si el pedido va por WhatsApp/mensaje (sin canal por la nube), queda como «⚠️ Aún no se ha enviado» hasta que el cliente lo confirme. Arriba y en «Mis pedidos» salen «Abrir WhatsApp» (vuelve a abrir el mensaje listo) y «Ya lo envié». Con el canal por la nube sale «Enviándose a la tienda…» y luego «Recibido por la tienda». El aviso de pedido repetido solo aplica a pedidos ya confirmados.
+
+Versión 116
+- Catálogo: «Avísame cuando llegue» y «Mis pedidos» ya caben en la pantalla: en pantallas angostas (320 px) se apilan una debajo de otra y en las demás van lado a lado sin salirse.
+
+Versión 117
+- Panel: botón «atrás» del teléfono. Cierra primero lo que esté abierto (ventana o visor de foto); si no, vuelve a la pantalla anterior de la app sin salir; solo en el Inicio pide «Toca otra vez para salir». Requiere reconstruir el APK (package.json ahora incluye @capacitor/app).
+- Panel: al salir de un producto (con atrás del teléfono, la flecha de arriba o al guardar) la lista de productos vuelve exactamente donde estabas, con el mismo filtro y los mismos productos cargados. Igual con clientes y demás listas con ficha.
+
+Versión 118
+- Panel: pedidos que llegan con la etiqueta [ref:…] cortada (por ejemplo, un SMS donde se perdió un pedazo) ya no quedan con menos productos. Si el mensaje trae más líneas de productos que la etiqueta, el panel arma el pedido con las líneas visibles (nombre, cantidad y precio) y el total sale completo.
+- Panel: si pegas o llega de nuevo un pedido que ya estaba en la lista sin atender (Nuevo) pero incompleto, se completa en lugar de decir «Ese pedido ya estaba en la lista». Los pedidos ya confirmados o cancelados no se tocan.
+
+Versión 119 (licencia del panel)
+- Panel: pantalla «Activar licencia» con el código del dispositivo (XXXX-XXXX-XXXX-XXXX) y un cuadro para pegar la licencia. La licencia va firmada (ECDSA P-256), ligada a ese dispositivo, con inicio y vencimiento, y detecta si atrasan la fecha del teléfono.
+- Una sola licencia («Panel de catálogo») habilita todo el panel.
+- Para activar la obligación: pega la «Clave pública» del generador en la constante LIC_PUB (sección «Licencia», cerca del final del script de index.html). Vacía = el panel funciona sin licencia, como hasta ahora.
+- Generador de licencias v4: casilla «Panel de catálogo» (licencia TT3, aparte de las de Admin POS / Servidor, TT2 sin cambios).
+
+Versión 120 (APK de clientes: verificación)
+- El flujo que compila el APK ahora valida la llave de firma guardada (si está dañada crea una nueva) y, antes de publicar, comprueba el APK con unzip, zipalign y apksigner. Si el APK no es válido el build falla en rojo en vez de publicar un archivo roto.
+- Si cambia la llave, la primera vez hay que desinstalar la app vieja del cliente.
+
+Versión 121 (licencia del panel activada)
+- LIC_PUB ya tiene tu clave pública: el panel pide licencia. Pantalla «Activar licencia» muestra el código de dispositivo; en el generador marca «Panel de catálogo (todo incluido)».
+
+Versión 122 (SMS corto + Opiniones y estadísticas)
+- Catálogo por mensaje (SMS): si hay internet y el catálogo envía pedidos por GitHub, el pedido completo llega a la tienda por la nube y el SMS sale CORTO (sin la etiqueta [ref…], solo artículos, cliente, pago y total) para que no pase a MMS. La app espera hasta 5 s a que el pedido llegue; si no llega (sin internet) el SMS sale completo con la etiqueta, como antes, y el pedido queda en cola y se sube solo al volver la conexión.
+- Panel: «Opiniones» ahora se llama «Opiniones y estadísticas» (menú y título; las estadísticas ya estaban en la pestaña).
+
+Versión 123 (pedidos por GitHub)
+- Se quitaron los candados de licencia dentro de la sincronización de pedidos (pedidosGitHub, srvPedidos, ped-sync). La licencia sigue bloqueando todo el panel desde la pantalla de arranque, pero ya no puede cortar en silencio la llegada de pedidos (por ejemplo mientras la licencia aún se estaba verificando).
+
+Versión 124 (pedidos que no llegaban por GitHub)
+- El panel leía los Issues abiertos del MÁS VIEJO al más nuevo, con tope de 8 páginas (800). Con muchos Issues abiertos que no se cierran (avisos, visitas, etc.) los pedidos nuevos quedaban fuera del tope y nunca llegaban. Ahora se leen del más nuevo al más viejo.
+- También se aceptan Issues cuyo título es solo un número largo (por ejemplo 1795967705927) si el contenido es un PEDIDO-V1 que se puede descifrar.
+
+Versión 125 (estado de la licencia)
+- En Menú, al final, una línea de texto muestra el estado: «Licencia activa hasta dd/mm/aaaa (N días) · cliente · Código …», «no activada» o «sin restricción». Sin botones nuevos.
+
+Versión 126 (dos vías en GitHub: pedidos y estadísticas)
+- El catálogo ahora marca cada Issue con una etiqueta: «pedido» (pedidos, avisos «avísame», opiniones y estados) o «stats» (visitas y analítica, que son muchísimas).
+- El panel lee la vía «pedido» siempre (hasta 800), la vía «stats» cada 5 minutos, y cierra las de stats ya leídas para que no se acumulen abiertas. Además revisa los 200 Issues más nuevos SIN etiqueta para no perder pedidos de catálogos viejos que aún no se actualizan.
+- Los Issues viejos que ya están abiertos no se tocan; solo estorban menos porque ya no están en la vía de pedidos.
+- Recuperación única: la primera sincronización de pedidos tras instalar esta versión recorre hasta 2000 Issues sin etiqueta (los viejos que no llegaron) y los procesa; los ya leídos no se duplican (se comparan por código). Puede tardar unos minutos con la app abierta.
+
+Versión 127 (recuperación por tandas)
+- La recuperación de Issues viejos ahora es por tandas de 4 páginas (400 Issues) con cursor guardado (rec127p). Si se corta por señal, la siguiente sincronización sigue donde quedó; solo se marca terminada cuando llega al final. Una tanda sigue con la siguiente sin esperar. Los Issues se cierran en grupos de 8 en paralelo (mucho más rápido).
+- Si GitHub responde error en una página de la recuperación, no se avanza el cursor (no se saltan Issues).
+
+Versión 128 (diagnóstico de llaves)
+- Al pulsar «Buscar pedidos», si hay avisos PEDIDO-V1 en GitHub pero ninguno se puede descifrar, el panel lo dice: se cifraron con otra llave (la del panel cambió o se perdió). Antes decía «No hay pedidos nuevos» sin explicar.
+
+Versión 129 (tamaño de letra del APK de clientes)
+- El WebView de Capacitor ignora el tamaño de letra del sistema (Chrome sí lo aplica), por eso en el APK se veía más pequeño y los botones se acomodaban distinto. Se añade @capacitor/text-zoom al APK de clientes y el catálogo aplica el zoom de texto preferido del sistema al abrir. Hay que publicar el catálogo y volver a crear el APK.
+
+Versión 130 (prefactura más rápida)
+- Imagen de prefactura: resolución 2x en vez de 3x (pesa la mitad), el logo espera 2,5 s como máximo (antes 5 s), la descarga usa la URL del archivo en vez de convertirlo a base64 (instantánea), y en PC ya no se abre el menú de compartir de Windows: se descarga directo. En el teléfono sigue usando compartir/guardar.
+
+Versión 131 (diagnóstico al buscar pedidos)
+- «Buscar pedidos» ahora muestra: cuántos avisos revisó, cuántos no pudo descifrar y el motivo (p. ej. OperationError = llave distinta; «formato distinto» = el aviso no es PEDIDO-V1), y si la recuperación de avisos viejos sigue en curso.
+
+Versión 132 (sincronización a prueba de cortes)
+- Un fallo de red en la vía de estadísticas, en la revisión de avisos viejos o un aviso con datos raros ya no aborta toda la sincronización: los pedidos se procesan igual y el motivo aparece en el mensaje de «Buscar pedidos» (red: / proceso: / OperationError).
+- Probado con avisos cifrados de verdad (VISITA-V1): se descifran, se registran y se cierran en GitHub; uno con llave mala queda abierto y se cuenta como «sin poder descifrar».
+
+Versión 133
+- Si GitHub rechaza una página durante la búsqueda/recuperación, el mensaje de «Buscar pedidos» muestra el código (por ejemplo «GitHub 403 en la página 3»).
+
+Versión 134 (límite de GitHub al cerrar Issues)
+- Cerrar Issues ahora es de uno en uno y máximo 40 por sincronización; si GitHub responde 403/429 se deja de cerrar y el mensaje lo dice. Antes se mandaban 8 cierres a la vez y GitHub podía bloquear también las lecturas, dejando la recuperación atascada en los mismos avisos. Leer/descifrar no depende de cerrar.
+
+Versión 135 (tiendas con equipo)
+- Si la tienda tiene personas en «Equipo», el panel del dueño estaba en «modo equipo»: no cerraba ningún Issue y no hacía la recuperación de avisos viejos, solo miraba los ~400 más nuevos (siempre los mismos 193 «revisados»). Ahora el dueño (este panel, sin rol de miembro) recupera los viejos y cierra las visitas/analítica ya leídas aunque haya equipo. Los pedidos no se cierran en modo equipo (para que los vean todos).
+
+Versión 136 (cajas, venta mínima y pedidos sin etiqueta)
+- Opción con "Descuenta del stock total (uds)": ej. Caja de 160 varillas = 160. Cliente elige unidad o caja; el stock se comparte y se limita en unidades.
+- Producto: "Venta mínima" (ej. cable 5 m). El catálogo no deja agregar/enviar por debajo del mínimo.
+- El pedido lleva la opción en la etiqueta [ref:…id~opción:cant] y el panel la lee sin error.
+- Pegar pedido sin [ref], con nombres cortados y sin precios: el panel lo completa con el catálogo.
+- Hay que republicar el catálogo y recompilar el APK de clientes.
+
+Versión 137 (actualización del código del catálogo sin reinstalar + precio de cajas por método de pago)
+- Al publicar (Publicar existencias/precios o Publicar todo) el panel sube también datos/codigo.json (el código del catálogo, unos cientos de KB) y pone "tv" en datos/v.json.
+- El APK de clientes (a partir de la 137) compara su versión de código (__TPLV) con "tv"; si hay una más nueva la baja, la guarda y la usa la siguiente vez que se abre. Si el código nuevo falla al arrancar, vuelve solo al del APK.
+- Para que un cambio de código llegue por esta vía hay que subir el número __TPLV en la plantilla del catálogo (cada versión nueva). Solo se recompila el APK si cambia algo nativo (plugins, permisos, icono).
+- Las opciones/cajas con precio propio siguen el método de pago: efectivo = precio, transferencia = x factor de transferencia, USD = convertido a dólares (en la etiqueta del botón, la hoja del producto y el carrito).
+- Instalar el APK 137 una vez; desde ahí las próximas mejoras llegan solas.
+
+Versión 138 (prefactura se guarda directo)
+- En el APK de clientes la prefactura (imagen) se guarda directo en Documentos/<nombre de la tienda>/ sin abrir el menú de compartir; avisa con un mensaje. Si el teléfono no lo permite, usa el menú de compartir como antes.
+- Se añade el permiso de escritura (solo Android 9 o menor) al armar el APK.
+- __TPLV=138: los APK 137 ya instalados reciben este cambio solos al publicar.
+
+Versión 139 (cajas bien leídas en el panel)
+- El panel cuadra el pedido con el «Total:» del mensaje: si la línea no dice que es caja (SMS cortado/sin etiqueta), prueba las opciones del producto y elige la que hace que el total coincida.
+- El SMS corto ahora escribe la opción: "1 x Varilla de soldar 6013/3.. (Caja)".
+- Pegar otra vez un pedido nuevo/cancelado leído mal (caja a precio de unidad) lo corrige.
+- __TPLV=139 (llega solo a los APK de clientes al publicar).
+
+Versión 140 (el pedido lleva los precios)
+- La etiqueta del pedido ahora incluye el precio unitario que vio el cliente en cada línea: [ref:CODIGO|id~opcion:cant@precio,...|MONEDA|pago]. El panel usa ese precio (cajas, ofertas, transferencia), sin depender del precio del catálogo del panel.
+- Pedidos sin precio en la etiqueta (APK viejos): si el total del mensaje no cuadra y hay una sola línea con opción, el panel calcula el precio de esa línea con lo que falta para el total.
+- __TPLV=140: llega solo a los APK de clientes (137 o más) al publicar.
+
+Versión 141 (misma varilla suelta + en caja)
+- Cuando el pedido trae el mismo producto dos veces (unidad y "(Caja)"), el panel usa el nombre de la opción escrito en la línea para asignar el precio de cada una (antes quedaban las dos a precio de unidad aunque el total cuadrara).
+- Solo cambia el panel (www/index.html); el catálogo de clientes no cambia.
+
+Versión 142 (cajas y sueltas, búsqueda de pedidos, aviso de total, ventas entregadas)
+- Productos con cajas: en la lista y en el editor se ve "2911 uds (18 cajas y 31 sueltas)".
+- Pedidos: barra de búsqueda (cliente, teléfono, producto o código), combinable con los filtros de estado.
+- Pedidos: aviso "Las líneas suman X y el total del mensaje dice Y" cuando no cuadra.
+- Inicio: "Ventas entregadas" cuenta solo pedidos en estado Entregado (los demás siguen contando en Pedidos y Más pedidos).
+- Solo cambia el panel (www/index.html).
+
+Versión 143 (catálogo de clientes: botones en pantallas angostas)
+- "Avísame cuando llegue" y "Mis pedidos" ya no se parten en dos líneas (emoji arriba y texto abajo): quedan en una fila, y si no caben, cada uno en su fila.
+- El WebView ya no agranda el texto por su cuenta (text-size-adjust: 100%).
+- __TPLV=141 (llega solo a los APK de clientes 137+ al publicar). Panel sin cambios respecto a la 142.
+
+Versión 144 (revisión de rendimiento, build y plugins, botón Atrás, pantallas grandes)
+Archivos que cambian: www/index.html, .github/workflows/build-apk.yml, scripts/inject-perf.sh, scripts/quitar-nativo.sh, native-plugins/backup/BackupPlugin.java
+- Botón/gesto Atrás (catálogo de clientes): cierra la hoja/detalle; luego quita búsqueda y filtros; con productos en el pedido pide tocar Atrás otra vez para salir.
+- Cuadrícula: 2 columnas en teléfono vertical; desde 640 px de ancho se adapta (4 en teléfono horizontal, 5-6 en tablet).
+- inject-perf.sh: ya no fuerza capa de hardware en el WebView (gastaba memoria y causaba parpadeo); atributos del manifest solo si faltan (antes largeHeap nunca se aplicaba porque el patrón no coincidía); no duplica onStart.
+- quitar-nativo.sh: ahora también borra Segundo.java y su servicio del manifest (antes quedaba una clase que dependía de Nucleo y rompía el segundo intento de compilación).
+- build-apk.yml: el paso Cleartext no duplica el atributo; versionCode = número de ejecución + 1000 (siempre mayor que los anteriores).
+- BackupPlugin.java: el nombre del archivo y los ids de foto no pueden salir de la carpeta temporal; si falla a la mitad no queda un .zip a medias; errores con mensaje claro.
+- __TPLV=142.
+- NO se cambió la firma: sigue debug.keystore del repo. Cambiarla obliga a desinstalar la app instalada antes de actualizar.
