@@ -2469,6 +2469,47 @@ function altFoto(st, u) {
   try { var g = (st.gh && st.gh.repo) ? { owner: st.gh.owner || (APP.cfg.gh || {}).owner, repo: st.gh.repo, branch: st.gh.branch || (APP.cfg.gh || {}).branch } : (APP.cfg.gh || {}); if (!g.owner || !g.repo) return [];
     var b = g.branch || 'main', p = u.replace(/^\.?\//, ''); return ['https://raw.githubusercontent.com/' + g.owner + '/' + g.repo + '/' + b + '/' + p, 'https://cdn.jsdelivr.net/gh/' + g.owner + '/' + g.repo + '@' + b + '/' + p]; } catch (e) { return []; }
 }
+/* ---- Equipo: publicar sin pisar lo del dueño ----
+   El miembro del equipo parte de lo ya publicado: solo se cambia lo que ÉL tocó desde su última sincronización (st.eqSnap). */
+function eqH(s) { var h = 5381; s = String(s); for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + s.length.toString(36); }
+function eqPS(p) { var q = Object.assign({}, p); ['u', 'eu', 'fsig', 'fotoAt', 'ocultoAt', 'mostrado'].forEach(function (k) { delete q[k]; }); return [eqH(JSON.stringify(q)), eqH(fotosCat(p).join('|'))]; }
+function eqSet(st) { return eqH(JSON.stringify([st.nombre, st.sobre, st.frase, st.wa, st.dir, st.lat, st.lng, st.redes, st.hor, st.tasas, st.sitio, st.pedidoA, st.canalPedido, st.zonas, st.logo, st.portada, st.espec, st.mp, st.ms])); }
+function eqSnapNow(st) { var s = { p: {}, c: {}, s: eqSet(st), t: Date.now() }; st.prods.forEach(function (p) { s.p[p.id] = eqPS(p); }); st.cats.forEach(function (c) { s.c[c.id] = c.n; }); return s; }
+function eqEdits(st) {
+  var sn = st.eqSnap || { p: {}, c: {} }, E = { ed: {}, fch: {}, set: eqSet(st) !== sn.s, fids: {} };
+  st.prods.forEach(function (p) {
+    var a = sn.p[p.id], b = eqPS(p);
+    if (!a) { E.ed[p.id] = 1; E.fch[p.id] = 1; } else { if (a[0] !== b[0]) E.ed[p.id] = 1; if (a[1] !== b[1]) E.fch[p.id] = 1; }
+    if (E.fch[p.id]) fotosCat(p).slice(0, 5).forEach(function (id) { E.fids[id] = 1; });
+  });
+  if (E.set) [st.logo, st.portada, st.espec].forEach(function (id) { if (id) E.fids[id] = 1; });
+  return E;
+}
+function eqMezcla(base, pub, st, E) {
+  var sn = st.eqSnap, pm = {}, loc = {}, gen = {}, out = [];
+  (pub.productos || []).forEach(function (x) { pm[x.id] = x; }); st.prods.forEach(function (p) { loc[p.id] = p; }); (base.productos || []).forEach(function (x) { gen[x.id] = x; });
+  (pub.productos || []).forEach(function (x) {
+    var p = loc[x.id], g = gen[x.id];
+    if (!p) { if (!sn.p[x.id]) out.push(x); return; } /* si el miembro lo conocía y ya no está, lo borró él */
+    if (!g || !E.ed[x.id]) { out.push(x); return; }
+    if (!E.fch[x.id] || !(g.fotos && g.fotos.length)) { g.fotos = x.fotos; if ('foto' in x) g.foto = x.foto; }
+    out.push(g);
+  });
+  (base.productos || []).forEach(function (g) { if (!pm[g.id]) out.push(g); });
+  base.productos = out;
+  var mine = {}, pc = {}, cm = {}, co = []; st.cats.forEach(function (c) { mine[c.id] = c; }); (pub.categorias || []).forEach(function (c) { pc[c.id] = c; }); (base.categorias || []).forEach(function (c) { cm[c.id] = c; });
+  (pub.categorias || []).forEach(function (c) {
+    if (!mine[c.id]) { if (sn.c[c.id] === undefined) co.push(c); return; }
+    co.push(sn.c[c.id] !== undefined && mine[c.id].n === sn.c[c.id] ? c : (cm[c.id] || c));
+  });
+  (base.categorias || []).forEach(function (c) { if (!pc[c.id]) co.push(c); });
+  base.categorias = co;
+  if (!E.set) {
+    Object.keys(base).forEach(function (k) { if (k !== 'productos' && k !== 'categorias') delete base[k]; });
+    Object.keys(pub).forEach(function (k) { if (k !== 'productos' && k !== 'categorias') base[k] = pub[k]; });
+  }
+  return base;
+}
 function liteDatos(st, F, W, PREV) {
   var base = liteBase(st), L = {}, N = {}, lim = Date.now() - 45 * 864e5;
   /* Fotos ya publicadas en el sitio (o de URL externa / del servidor) para productos que no tienen foto propia en el panel */
@@ -3499,6 +3540,7 @@ ACT['eq-arch'] = async function (el) {
     var st = ST(), cod = await eqCodigo(m), base = 'Equipo-' + String(st.nombre || 'tienda').replace(/[^A-Za-z0-9]+/g, '-').slice(0, 30) + '-' + m.n.replace(/[^A-Za-z0-9]+/g, '');
     var Z = await jszip(), zip = new Z(), nf = 0, L = st.prods.filter(function (p) { return p.fotos && p.fotos.length; });
     try { setBusyText('Leyendo el catálogo publicado…'); var cj = await window.leerCat(); if (cj && cj.productos) zip.file('catalogo.json', JSON.stringify(cj)); } catch (eC) { toast('No pude leer el catálogo de GitHub: la invitación lo descargará al entrar', '', 4000); }
+    try { var cp = JSON.parse(JSON.stringify(st)); delete cp.equipo; delete cp.eqSnap; delete cp.eqV; zip.file('copia.json', JSON.stringify(cp)); } catch (eCp) { }
     zip.file('equipo.txt', 'Invitación al equipo de ' + st.nombre + ' (' + m.rol + ').\nEn la app toca «Tengo un código de equipo» y elige este archivo.\n\n' + cod);
     for (var i = 0; i < L.length; i++) {
       if (i % 20 === 0) setBusyText('Fotos ' + i + '/' + L.length + '…');
@@ -3527,17 +3569,23 @@ async function joinEquipo0(code, fotosZip) {
   APP.cfg.gh = { owner: d.o, repo: d.r, branch: d.b || 'main', token: d.t, tokenPed: d.tp }; APP.cfg.ped = { pub: d.pk, priv: d.sk };
   APP.auth = { uid: 'gh', email: d.o + '/' + d.r, idToken: '', exp: 9e15 };
   var st = nuevaTienda(d.tn, d.sl); st.slugOK = true; APP.stores = [st]; APP.cur = st.id; APP.rol = ROLES.indexOf(d.rol) >= 0 ? d.rol : 'Repartidor'; APP.miembro = d.n || ''; save(true);
+  var oldF = {};
+  if (fotosZip && fotosZip.copia && fotosZip.copia.prods) { /* copia completa del dueño: existencias, ventas, precios, categorías… tal cual; el teléfono entra como miembro, no como dueño */
+    var cc = fotosZip.copia, id0 = st.id; Object.keys(cc).forEach(function (k) { if (k !== 'id' && k !== 'equipo' && k !== 'eqSnap' && k !== 'eqV') st[k] = cc[k]; }); st.id = id0; st.equipo = []; st.slugOK = true; st.ghFotos = {};
+    st.prods.forEach(function (q) { if (q.fotos && q.fotos.length) oldF[q.id] = (cc.ghFotos || {})[q.fotos[0]] || ''; q.fotos = []; q.fotosOff = []; });
+    st.logo = ''; st.portada = ''; st.espec = '';
+  }
   if (fotosZip) { /* fotos que vienen dentro de la invitación: así no se bajan del sitio */
     var calP = APP.cfg.calidad; APP.cfg.calidad = 'original'; var fl = fotosZip.file(/^fotos\/[^\/]+\.jpg$/).filter(function (f) { return !/\.t\.jpg$/.test(f.name); }), j, okF = 0, malF = 0, ultErr = '';
     try {
       for (j = 0; j < fl.length; j++) {
         if (j % 10 === 0) { setBusyText('Guardando fotos ' + j + '/' + fl.length + '…'); await new Promise(function (rs) { setTimeout(rs, 0); }); }
         try {
-          var pid = fl[j].name.slice(6, -4), pr = nuevoProducto(st), bg = await fl[j].async('blob'), ft = fotosZip.file('fotos/' + pid + '.t.jpg'), fid;
+          var pid = fl[j].name.slice(6, -4), pr = st.prods.filter(function (q) { return q.id === pid; })[0] || nuevoProducto(st), esNuevo = st.prods.indexOf(pr) < 0, bg = await fl[j].async('blob'), ft = fotosZip.file('fotos/' + pid + '.t.jpg'), fid;
           pr.id = pid;
           if (ft) { var bt = await ft.async('blob'); fid = uid(); await fotoPut({ id: fid, g: new Blob([bg], { type: 'image/jpeg' }), t: new Blob([bt], { type: 'image/jpeg' }) }); try { delete MEMF[fid]; } catch (eM) { } } /* foto grande + miniatura tal cual vienen: sin volver a procesarlas */
           else fid = await guardarFoto(bg);
-          pr.fotos = [fid]; st.prods.push(pr); okF++;
+          pr.fotos = [fid]; if (oldF[pid]) st.ghFotos[fid] = oldF[pid]; if (esNuevo) st.prods.push(pr); okF++;
         } catch (e1) { malF++; ultErr = String(e1 && e1.message || e1).slice(0, 60); }
       }
     } finally { APP.cfg.calidad = calP; }
@@ -3554,7 +3602,7 @@ ACT['eq-unir'] = async function () {
     var f = await elegirArchivo('*/*'); if (!f) return;
     try {
       var hd = new Uint8Array(await f.slice(0, 2).arrayBuffer());
-      if (hd[0] === 0x50 && hd[1] === 0x4B) { var Z = await jszip(), zz = await Z.loadAsync(f), te = zz.file('equipo.txt'); if (!te) throw new Error('x'); v = await te.async('string'); fotosZip = zz; var cf = zz.file('catalogo.json'); if (cf) { try { zz.cat = JSON.parse(await cf.async('string')); } catch (e2) { } } }
+      if (hd[0] === 0x50 && hd[1] === 0x4B) { var Z = await jszip(), zz = await Z.loadAsync(f), te = zz.file('equipo.txt'); if (!te) throw new Error('x'); v = await te.async('string'); fotosZip = zz; var cpf = zz.file('copia.json'); if (cpf) { try { zz.copia = JSON.parse(await cpf.async('string')); } catch (e3) { } } var cf = zz.file('catalogo.json'); if (cf) { try { zz.cat = JSON.parse(await cf.async('string')); } catch (e2) { } } }
       else v = await f.text();
     } catch (e0) { toast('No se pudo leer el archivo', 'bad'); return; }
   }
@@ -8410,6 +8458,11 @@ function aplicarCopia(j, n, modo, mantenidas) {
   if ((j.app !== 'catalogo' && j.app !== LEGADO) || !j.data) throw new Error('Copia no válida.');
   modo = modo || 'todo';
   if (modo !== 'fotos') {
+    if (APP.rol && j.data.stores.length) { /* teléfono de miembro del equipo: la copia reemplaza SU tienda y sigue siendo miembro (nunca dueño) */
+      var cur0 = ST(), s0 = j.data.stores.filter(function (x) { return cur0 && x.slug && x.slug === cur0.slug; })[0] || j.data.stores[0];
+      migrar(s0); s0.dirty = false; s0.equipo = []; delete s0.eqV; s0.slugOK = true; APP.stores = [s0]; APP.cur = s0.id; s0.eqSnap = eqSnapNow(s0);
+      (async function () { try { s0.eqV = (await window.ghx('/contents/datos/v.json?ref=' + encodeURIComponent(G().branch || 'main'))).sha; save(true); } catch (eV) { } })();
+    } else
     j.data.stores.forEach(function (s) { var i = APP.stores.findIndex(function (x) { return x.id === s.id; }); migrar(s); s.dirty = true; if (i >= 0) APP.stores[i] = s; else APP.stores.push(s); });
     try { if (j.data.cfg) ['gh', 'srv', 'fb'].forEach(function (k) { var c = j.data.cfg[k]; if (!c) return; var cur = APP.cfg[k] || (APP.cfg[k] = {}); Object.keys(c).forEach(function (f) { if (!cur[f]) cur[f] = c[f]; }); }); } catch (e) { }
     try { var pp = j.data.cfg && j.data.cfg.ped; if (pp && pp.pub && pp.priv) APP.cfg.ped = pp; } catch (e) { }
@@ -8865,11 +8918,12 @@ publicar = async function (st, o) {
   o = o || {}; var bad = puedePublicar(st); if (bad) throw new Error(bad);
   if (st.sitioPend) { await window.crearSitioTienda(st); }
   var B = G().branch || 'main'; if ((APP.cfg.srv || {}).url) { try { setBusyText('Leyendo stock y ventas del servidor…'); await srvSync(6000); } catch (e) { try { toast('No se pudo leer el servidor de pedidos: se publica con el stock y precios que ya tiene el panel', 'bad', 5000); } catch (e9) { } } } setBusyText('Leyendo el sitio…'); var base = await leer();
+  var MI = !!APP.rol && !!st.eqSnap, PUB0 = MI ? JSON.parse(JSON.stringify(base)) : null, EQ = MI ? eqEdits(st) : null, pjFull = null;
   var old = st.ghFotos || {}, repoSet = null;
   try { setBusyText('Revisando las fotos del sitio…'); repoSet = await arbolRepo(B); } catch (eT) { repoSet = null; }
   if (repoSet) { old = Object.assign({}, old); Object.keys(old).forEach(function (k) { if (!repoSet.has(old[k])) delete old[k]; }); }
   if (repoSet) { fotosUsadas(st).forEach(function (id) { if (!old[id]) { var ex = ((id === st.logo || id === st.portada || id === st.espec) ? 'img/marca/' : 'img/productos/') + id + '.webp'; if (repoSet.has(ex)) old[id] = ex; } }); }
-  var ids = fotosUsadas(st).filter(function (id) { return o.force || !old[id]; });
+  var ids = fotosUsadas(st).filter(function (id) { return MI ? (!old[id] && EQ.fids[id]) : (o.force || !old[id]); });
   var F = Object.assign({}, old), TANDA_FOTOS = 40, TANDA_BYTES = 6 * 1048576, PAUSA = 2500;
   async function commitar(es, mensaje) {
     var ref = await gh('/git/ref/heads/' + B), pc = await gh('/git/commits/' + ref.object.sha);
@@ -8882,8 +8936,15 @@ publicar = async function (st, o) {
   async function liteEntry() {
     try {
       var prev = null;
-      try { var Ld = await gh('/contents/datos?ref=' + encodeURIComponent(G().branch || 'main')), fl = Ld.filter(function (x) { return x.name === 'lite.json'; })[0]; if (fl) { var pj = JSON.parse(d8((await gh('/git/blobs/' + fl.sha)).content)); if (pj && pj.lite) prev = pj.lite; } } catch (eP) { prev = null; }
+      try { var Ld = await gh('/contents/datos?ref=' + encodeURIComponent(G().branch || 'main')), fl = Ld.filter(function (x) { return x.name === 'lite.json'; })[0]; if (fl) { var pj = JSON.parse(d8((await gh('/git/blobs/' + fl.sha)).content)); if (pj && pj.lite) { prev = pj.lite; pjFull = pj; } } } catch (eP) { prev = null; }
       var lo = liteDatos(st, F, (function () { var w = {}; (base.productos || []).forEach(function (x) { w[x.id] = x.fotos && x.fotos.length ? x.fotos : (x.foto ? [x.foto] : []); }); return w; })(), prev);
+      if (MI && pjFull) {
+        var pl = pjFull.lite || {}, pcz = pjFull.cats || {}, scz = st.eqSnap.c || {}, locz = {}; st.prods.forEach(function (p) { locz[p.id] = p; });
+        Object.keys(pl).forEach(function (id) { if (!locz[id] && !st.eqSnap.p[id]) lo.lite[id] = pl[id]; });
+        st.prods.forEach(function (p) { if (!p.nombre || EQ.ed[p.id]) return; if (pl[p.id]) lo.lite[p.id] = pl[p.id]; else delete lo.lite[p.id]; delete lo.nuevos[p.id]; });
+        if (!EQ.set && pjFull.tienda) lo.tienda = pjFull.tienda;
+        Object.keys(pcz).forEach(function (id) { if (!lo.cats[id] && scz[id] === undefined) lo.cats[id] = pcz[id]; });
+      }
       var b = await gh('/git/blobs', 'POST', { content: JSON.stringify(lo), encoding: 'utf-8' });
       var tvm = /__TPLV=(\d+)/.exec(window.__CAT_TPL__), tv = tvm ? +tvm[1] : 0;
       var bv = await gh('/git/blobs', 'POST', { content: JSON.stringify(tv ? { v: lo.v, tv: tv } : { v: lo.v }), encoding: 'utf-8' });
@@ -8922,6 +8983,7 @@ publicar = async function (st, o) {
       }
       return { id: p.id, nombre: p.nombre, categoria: p.cat || '', precio: cv(N(p.precio)), precioOferta: pv.oferta ? cv(pv.precio) : null, precioTransf: ratioTransf(st, p) ? redondear(cv(N(p.precio)) * ratioTransf(st, p), 'CUP') : null, precioOfertaTransf: (ratioTransf(st, p) && pv.oferta) ? redondear(cv(pv.precio) * ratioTransf(st, p), 'CUP') : null, resumen: (p.desc || '').replace(/\s+/g, ' ').slice(0, 90), descripcion: p.desc || '', foto: ph[0] || fotoWeb || '', fotos: ph.length ? ph : (fotoWeb ? [fotoWeb] : []), agotado: !hayStock(p), nuevo: nuevoProd(p), ventas: +p.vend || 0, masVendido: !!top[p.id], destacado: !!p.dest, visible: p.vis !== false && !(st.ocAg && (!hayStock(p))), orden: i };
     });
+    if (MI) eqMezcla(base, PUB0, st, EQ);
     return base;
   }
   async function publicarJSON(msg, extra) {
@@ -9014,7 +9076,7 @@ publicar = async function (st, o) {
   }
   setBusyText('Publicando catálogo final…');
   var borrar = [];
-  if (repoSet) {
+  if (repoSet && !MI) {
     try {
       var cat0 = armarCatalogo(), js = JSON.stringify(cat0);
       if (cat0.productos && cat0.productos.length) repoSet.forEach(function (pth) { if (/^img\/productos\/[0-9a-z]{11}\.webp$/.test(pth) && js.indexOf(pth) < 0) borrar.push(pth); });
@@ -9088,7 +9150,7 @@ window.importar = importar; window.leerCat = leer;
   var imp0 = importar;
   importar = window.importar = function (pre) {
     if (imp0.p) return imp0.p;
-    var pr = imp0(pre); imp0.p = pr; var fin = function () { if (imp0.p === pr) imp0.p = null; }; pr.then(fin, fin); return pr;
+    var pr = imp0(pre).then(function (r) { try { var s0 = ST(); if (APP.rol && s0) { s0.eqSnap = eqSnapNow(s0); save(true); } } catch (e) { } return r; }); imp0.p = pr; var fin = function () { if (imp0.p === pr) imp0.p = null; }; pr.then(fin, fin); return pr;
   };
   importar.hay = function () { return !!imp0.p; };
   Object.defineProperty(importar, 'fotos', { get: function () { return imp0.fotos; }, set: function (v) { imp0.fotos = v; } });
@@ -9099,14 +9161,14 @@ window.importar = importar; window.leerCat = leer;
   publicar = async function (st, o) {
     if (APP.rol === 'Administrador') {
       var sha = ''; try { sha = (await gh('/contents/datos/v.json?ref=' + encodeURIComponent(G().branch || 'main'))).sha; } catch (e) { }
-      if (sha && st.eqV !== sha) {
+      if (sha && (st.eqV !== sha || !st.eqSnap)) {
         var si = await confirmar('El dueño publicó algo más nuevo', 'Traer lo del dueño', false, 'Tu copia es más vieja que lo publicado. Si publicas ahora podrías borrar cambios del dueño. «Traer lo del dueño» actualiza este teléfono (se pierden tus cambios sin publicar). Luego repite lo que querías cambiar.');
         if (si) { await importar(); st.eqV = sha; save(true); try { refresh(); } catch (e1) { } }
         throw new Error(si ? 'Listo: tu teléfono ya tiene lo último del dueño. Haz tus cambios de nuevo y publica.' : 'No se publicó nada: tu copia es más vieja que la del dueño.');
       }
     }
     var r = await pub0(st, o);
-    if (APP.rol === 'Administrador') { try { st.eqV = (await gh('/contents/datos/v.json?ref=' + encodeURIComponent(G().branch || 'main'))).sha; save(true); } catch (e2) { } }
+    if (APP.rol === 'Administrador') { try { st.eqSnap = eqSnapNow(st); st.eqV = (await gh('/contents/datos/v.json?ref=' + encodeURIComponent(G().branch || 'main'))).sha; save(true); } catch (e2) { } }
     return r;
   };
 })();
