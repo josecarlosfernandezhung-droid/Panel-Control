@@ -2696,7 +2696,7 @@ function checklist(st) {
   ];
 }
 function statsLocales(st, dias) {
-  var desde = Date.now() - dias * 86400000, ped = st.pedidos.filter(function (p) { return p.f >= desde && p.es !== 'cancelado'; });
+  var desde = dias === 1 ? Date.now() - (ahoraHabana().min * 60000 + Date.now() % 60000) : Date.now() - dias * 86400000, ped = /* dias=1 → «Hoy»: desde las 12:00 am de Cuba */ st.pedidos.filter(function (p) { return p.f >= desde && p.es !== 'cancelado'; });
   var ventas = 0, curs = {}, top = {};
   ped.forEach(function (p) {
     if (p.es === 'entregado') { if (p.tm != null) ventas += num(p.tm); else Object.keys(p.tot || {}).forEach(function (c) { curs[c] = (curs[c] || 0) + num(p.tot[c]); }); } /* ventas = solo lo entregado */
@@ -2727,7 +2727,7 @@ route(/^\/$/, function () {
     </div>
     ${bannerPublicar(st)}
     ${nuevos ? html`<a class="banner warn" style="display:block;text-decoration:none;color:#7a4a00" href="#/pedidos"><b>${nuevos} pedido${nuevos === 1 ? '' : 's'} nuevo${nuevos === 1 ? '' : 's'}</b> · toca para verlos</a>` : ''}
-    <div class="hz"><div class="eyebrow sp">Resumen</div><div class="fl" style="margin:0;padding:0">${[7, 30, 90].map(function (d) { return html`<button class="${d === dias ? 'on' : ''}" data-act="rango" data-d="${d}">${d} días</button>`; })}</div></div>
+    <div class="hz"><div class="eyebrow sp">Resumen</div><div class="fl" style="margin:0;padding:0">${[1, 7, 30, 90].map(function (d) { return html`<button class="${d === dias ? 'on' : ''}" data-act="rango" data-d="${d}">${d === 1 ? 'Hoy' : d + ' días'}</button>`; })}</div></div>
     <div class="kpis">
       <div class="kpi"><b>${st.prods.filter(function (p) { var s2 = stockDe(p); return p.vis !== false && p.nombre && (!hayStock(p)); }).length}</b><span>Agotados</span></div>
       <div class="kpi"><b>${L.n}</b><span>Pedidos</span></div>
