@@ -98,6 +98,15 @@ jobs:
             echo "scripts/inject-nativo.sh no esta; se omite"
           fi
 
+      - name: Inyectar plugin Avisos
+        continue-on-error: true
+        run: |
+          if [ -f scripts/inject-avisos.sh ]; then
+            bash scripts/inject-avisos.sh
+          else
+            echo "scripts/inject-avisos.sh no esta; se omite"
+          fi
+
       - name: Optimizar WebView
         continue-on-error: true
         run: |
@@ -115,17 +124,23 @@ jobs:
           cd android
           chmod +x gradlew
           if ! ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee ../build1.log; then
-            echo "Reintentando sin plugin Nativo..."
+            echo "Reintentando sin plugin Avisos..."
             cd ..
-            if [ -f scripts/quitar-nativo.sh ]; then bash scripts/quitar-nativo.sh || true; fi
+            if [ -f scripts/quitar-avisos.sh ]; then bash scripts/quitar-avisos.sh || true; fi
             cd android
-            ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee ../build2.log
+            if ! ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee ../build2.log; then
+              echo "Reintentando sin plugin Nativo..."
+              cd ..
+              if [ -f scripts/quitar-nativo.sh ]; then bash scripts/quitar-nativo.sh || true; fi
+              cd android
+              ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee ../build3.log
+            fi
           fi
 
       - name: Resumen del error (si fallo)
         if: failure()
         run: |
-          for f in build1.log build2.log; do
+          for f in build1.log build2.log build3.log; do
             if [ -f "$f" ]; then
               echo "=============== $f ==============="
               grep -n -A 12 "What went wrong" "$f" | head -40 || true
