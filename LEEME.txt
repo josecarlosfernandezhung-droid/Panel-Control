@@ -694,3 +694,149 @@ Versión 149 — Invitación de equipo con fotos
 - «Enviar invitación con fotos» crea un ZIP con el código y las miniaturas de los productos; quien se une no baja las fotos del sitio.
 - «Tengo un código de equipo»: pegar el código, o dejar vacío y elegir el archivo (ZIP o texto).
 - En Pedidos, cada línea muestra la miniatura del producto (también para el repartidor).
+
+Versión 150 — Producto vuelto a mostrar, opiniones y «Ver más»
+- Un producto que ocultas y luego vuelves a mostrar ahora llega completo a los catálogos ya instalados (antes lo quitaban al ocultarse y nunca lo volvían a recibir). Publicación rápida también sincroniza lo oculto/visible.
+- El catálogo ahora lleva hasta 300 opiniones (antes solo 20).
+- «Ver más» se carga solo al llegar al final de la lista.
+
+Versión 151 — Equipo: entrar sin depender de GitHub
+- La invitación (ZIP) ahora lleva el código, el catálogo publicado (catalogo.json) y las fotos en su calidad original. Al unirse NO necesita conexión con GitHub: todo se carga del archivo; los pedidos se sincronizan después, cuando haya señal.
+- Si algo falla al unirse, el teléfono vuelve a como estaba (no queda a medias).
+- Las lecturas de GitHub se reintentan hasta 3 veces antes de decir «Sin conexión».
+
+Versión 152 — Equipo se actualiza solo
+- Cuando el dueño publica, los teléfonos del equipo (vendedor/repartidor) traen solos los cambios de productos, precios, existencias y fotos nuevas. Se comprueba cada ~2 min con el mismo ciclo que busca pedidos (consulta un archivo de pocos bytes; solo descarga si hubo publicación).
+- No hace falta mandar una invitación nueva. Solo el dueño publica.
+
+Versión 153 — Administrador de equipo no pisa lo del dueño
+- Si un Administrador del equipo (no el dueño) intenta publicar con una copia más vieja que la publicada, la app NO publica: avisa y ofrece «Traer lo del dueño». Nada se pisa sin avisar.
+- La sincronización automática no borra los cambios sin publicar de un Administrador.
+- El dueño publica siempre sin esta comprobación.
+
+Versión 154 — Pantalla «¿Cómo vas a pagar?»
+- «Transferencia» ya no se parte con guion; las tres tarjetas quedan del mismo tamaño y con la palabra completa en una línea (probado en 320, 360 y 412 px de ancho).
+
+Versión 155 — Productos que reaparecen
+- Al publicar, el panel compara con el lite.json que ya estaba en GitHub: todo producto visible que no estaba allí (ocultado, borrado y vuelto a crear, etc.) se manda completo a los catálogos instalados. Ya no depende de recordar cuándo se ocultó.
+
+Versión 156 — Productos tocados esta semana viajan completos
+- Además de los que reaparecen, todo producto editado en los últimos 7 días (y con existencias) se manda completo a los catálogos instalados, para que ninguno se quede sin llegar.
+
+Versión 157 — Desplazamiento fluido en el catálogo
+- «Ver más» automático ahora solo AGREGA las tarjetas nuevas al final (antes rehacía toda la página y parpadeaba / saltaba al desplazarse rápido).
+- Las tarjetas fuera de pantalla no se dibujan (content-visibility): menos tirones al deslizar rápido con muchos productos.
+
+Versión 158 — Cajas, precio tachado, opiniones y contactos
+- Tarjetas con opciones/cajas: «desde» va en su propia línea y el precio ya no choca con el botón «+».
+- Si el cliente elige Efectivo, se muestra el precio de transferencia tachado y al lado el de efectivo (en tarjeta y en la ficha). En otros métodos no cambia.
+- Arriba, junto a la dirección, hay un atajo «★ 4.5 · N opiniones» (o «Deja tu opinión») que lleva directo a la sección de opiniones; al llegar no se cargan más productos solos.
+- «Horario e info» ahora muestra los contactos (nombre, número, Llamar y WhatsApp/Mensaje).
+
+Versión 159 — Precio en efectivo destacado
+- El precio en efectivo se ve más grande, en negrita y con el color de la tienda (el de transferencia queda tachado y pequeño).
+- En la ficha del producto, con Efectivo, aparece «Ahorras X pagando en efectivo».
+
+Versión 160 — Tarjetas del catálogo más ordenadas
+- Los precios quedan a la misma altura en todas las tarjetas de una fila (el título reserva siempre 2 líneas y el precio va fijo debajo).
+- El botón «+» ahora va en la misma fila que el precio, a su lado: ya no se monta encima. El número va grande y la moneda (CUP/USD) pequeña; si en un teléfono muy angosto no cabe, la moneda baja a la línea siguiente en vez de quedar tapada.
+- El precio en efectivo ahora tiene el mismo color que el de transferencia y USD (el color del texto, ya no el de la tienda). Sigue con el precio de transferencia tachado encima.
+- Las etiquetas «★ Destacado» y «Quedan N» ya no se montan una sobre otra: «Quedan» sube arriba de «Destacado».
+- La plantilla pasa a la versión 161: los catálogos compartidos que ya enviaste toman este diseño al tocar «Actualizar ahora», después de publicar el sitio.
+
+Versión 161 — Búsqueda que sube sola y precios en una línea
+- Al buscar (o elegir una categoría / ordenar) estando muy abajo en el catálogo, la pantalla sube sola hasta el primer resultado, justo debajo de la barra de búsqueda. Si estás arriba y escribes, también te lleva a los resultados.
+- El precio tachado y el precio nuevo quedan en la MISMA línea (tachado a la izquierda, precio a su derecha), a la misma altura en todas las tarjetas. En pantallas muy angostas, si no caben, el precio baja a la línea siguiente en vez de taparse.
+- El botón «+» pasó a la esquina de abajo a la derecha de la FOTO: ya no comparte la fila con el precio. «Quedan N» y «★ Destacado» van abajo a la izquierda de la foto, uno sobre otro.
+- La plantilla pasa a la versión 162 (los catálogos ya enviados toman este diseño al tocar «Actualizar ahora», después de publicar el sitio).
+
+Versión 162 — Tarjetas: botón «+» en su sitio y precios alineados
+- El botón «+» vuelve a su esquina de siempre (abajo a la derecha de la tarjeta, no sobre la foto).
+- El precio queda SIEMPRE pegado al fondo de la tarjeta, así el de la izquierda y el de la derecha están a la misma altura aunque cambien el título (1 o 2 líneas), la línea «Cada N u.», «desde», una oferta o un precio sin tachar. La línea «Cada N u. a …» pasó a ir encima del precio.
+- El precio tachado vuelve a ir encima del precio nuevo (como antes); el precio nuevo no pasa nunca por debajo del botón: se reserva su espacio.
+- Se mantiene: mismo color en efectivo / transferencia / USD, «Quedan N» y «★ Destacado» sin montarse, y la búsqueda que sube sola hasta los resultados.
+- La plantilla pasa a la versión 163.
+
+Versión 163 — Precios más grandes y la moneda siempre en la misma línea
+- Los precios en las tarjetas son un poco más grandes (los de pocas cifras, como 1 400 o 600, bastante; los de 6 o 7 cifras algo menos).
+- «CUP» ya no cae a la línea de abajo: el número y la moneda van siempre juntos en una línea. Si un precio largo no cabe junto al botón «+», la letra baja de a poquito (hasta 10 px) en vez de partirse o quedar tapada. Se reajusta solo al girar el teléfono.
+- La plantilla pasa a la versión 165 (los catálogos ya enviados toman el cambio al tocar «Actualizar ahora», después de publicar).
+
+Versión 164 — Revisión a fondo
+- Barra inferior del pedido: ya no se pega "1 producto" con el total (separación, ajuste en pantallas chicas).
+- Ficha del producto: el precio en efectivo ahora se ve en blanco (color del texto del tema), no azul.
+- Invitación de equipo: ahora sí incluye catalogo.json (había un error interno que lo omitía).
+- Ficha: el precio en efectivo (con el precio de transferencia tachado) ahora sí sale en blanco; el color azul venía fijo en el código de la ficha.
+
+Versión 166 — Fotos repetidas en la ficha
+- Cuando la foto de una opción (color, sabor…) ya estaba en la galería del producto, se mandaba una segunda copia con otra calidad y salía repetida. Ahora la opción apunta a la foto de la galería y no se duplica. Hay que volver a publicar el catálogo para que se corrija.
+
+Versión 167/168 — Barra del carrito en dos líneas ordenadas
+- Izquierda: «🛒 Ver pedido» y debajo «4 productos»; derecha: el total completo y grande. Nada se corta ni se abrevia.
+
+Versión 174 (sobre la 169) — Botón «⟳ Forzar actualización» en el catálogo compartido
+- En la franja de arriba del catálogo compartido (donde dice «Al día con el sitio» o «Catálogo guardado el…») hay un botón «⟳ Forzar actualización».
+- Al tocarlo baja ya mismo el código nuevo del catálogo y los precios/existencias, sin esperar la comprobación automática, y vuelve a bajar las fotos que falten.
+- Si había una versión nueva del catálogo, lo reabre solo con ella («Instalando la nueva versión…»). Si no hay nada nuevo dice «Ya tienes lo último».
+- Si no hay internet o el servidor no responde, lo dice y el botón queda listo para reintentar.
+- Número de plantilla 178 (mayor que las anteriores) para que todos los catálogos ya instalados la acepten.
+
+Versión 175 — Editar pedidos y arreglo de la invitación del equipo
+Editar pedidos (Pedidos → botón «Editar» en cualquier pedido, sea cual sea su estado):
+- Subir o bajar la cantidad de cada producto, quitarlo, cambiarlo por otro del catálogo (con su caja/opción) o agregar productos nuevos. También se puede corregir el precio de una línea.
+- El total se recalcula solo. Si el pedido ya había descontado existencias (confirmado/entregado), se devuelve lo viejo y se descuenta lo nuevo.
+- El cambio le llega al resto del equipo (cifrado, igual que los cambios de estado) y el mensaje original del cliente ya no pisa lo que editaste.
+Invitación del equipo («Enviar invitación con fotos»):
+- Causa del bucle y del ZIP a medias: se podía lanzar el guardado dos veces a la vez (la pantalla de «Trabajando» se quitaba al terminar de armar el ZIP y quedaba tocable). Los dos trabajos escribían el mismo archivo y se borraban uno al otro, por eso el porcentaje saltaba 26% → 85% → 27%.
+- Ahora solo corre uno a la vez, la pantalla de espera se mantiene hasta que termina de guardar, los archivos a medias se borran si algo falla y, si el teléfono no tiene espacio, lo dice en vez de repetir en bucle.
+
+Versión 176 — Resumen de hoy
+- En Inicio, al lado de «7 días · 30 días · 90 días» hay un botón nuevo «Hoy»: muestra pedidos, ventas entregadas, más pedidos y visitas desde las 12:00 am de hoy (hora de Cuba).
+
+Versión 177 — Invitación del equipo: las fotos del archivo se usan de verdad
+- Antes, al entrar con el archivo, cada foto se volvía a decodificar y procesar; si fallaba una, se descartaba en silencio y luego el teléfono las bajaba del sitio («Bajando fotos del sitio… 24/756»). Ahora la invitación lleva cada foto grande + su miniatura y al entrar se guardan tal cual, sin procesarlas (mucho más rápido y sin memoria de más).
+- Al terminar dice cuántas fotos salieron del archivo, cuántas fallaron (y por qué) y cuántas se bajaron del sitio.
+- Al crear la invitación avisa cuántos productos NO tienen foto en el teléfono del dueño: esas solo se pueden bajar del sitio. (Hay que volver a generar la invitación con esta versión; las viejas no traen las miniaturas.)
+
+Versión 178 — Entrar al equipo: ya no se ejecuta doble ni en bucle
+- Causa: mientras se estaba importando el catálogo y bajando fotos, la sincronización automática del equipo lanzaba otra importación a la vez (el teléfono ya tenía el rol de equipo pero todavía no tenía marcada la versión), y las dos bajaban las mismas fotos.
+- Ahora hay una sola importación a la vez (la segunda espera a la primera), la sincronización del equipo no arranca mientras se importa, y «Tengo un código de equipo» no se puede lanzar dos veces seguidas.
+
+Versión 179 — Inicio: «Resumen» y los botones de días ya no se pisan
+- La palabra «Resumen» queda arriba y los botones «Hoy · 7 días · 30 días · 90 días» debajo, en su propia fila (en pantallas muy angostas bajan a dos filas en vez de taparse).
+
+Versión 180 — Catálogo compartido: carga continua y suave al deslizar
+- Los productos siguientes se piden con unas 3 pantallas de ventaja (antes 1 pantalla y con 0,4 s de espera), así que cuando llegas al final ya están puestos.
+- Se agregan de 8 en 8 por cuadro y con un fundido suave, sin tirones ni saltos de la lista.
+- El botón «Ver más (N)» ahora es un texto discreto «Cargando más productos…» (sigue funcionando al tocarlo y vuelve a «Ver más» si el teléfono no soporta la carga automática o si llegaste por el atajo de opiniones).
+- Número de plantilla 180: hay que publicar una vez para que los catálogos instalados la reciban.
+
+Versión 181
+- Equipo: cuando un miembro (Administrador) pulsa «Publicar todo» o «Solo existencias y precios», ya NO pisa lo del dueño. Parte de lo publicado y solo cambia los productos, categorías o ajustes que ÉL tocó desde su última sincronización. Existencias, precios, productos y categorías nuevas del dueño se conservan.
+- Equipo: ya no vuelve a subir las fotos que están en GitHub (solo las de productos que el miembro creó o a los que les cambió la foto) y nunca borra fotos del sitio.
+- Equipo: el archivo de los catálogos compartidos (lite.json) también se arma partiendo de lo publicado.
+- Si el teléfono del miembro venía de una versión anterior, la primera vez pide «Traer lo del dueño» (mismo aviso de siempre) para tomar su punto de partida.
+- Equipo: la invitación («Enviar invitación con fotos») ahora lleva también la copia completa del dueño (existencias, ventas, precios, categorías, mapa de fotos). Al entrar, el administrador queda con todo igual que el dueño pero como miembro (no como dueño), y sus fotos ya están enlazadas con las del sitio: no se vuelven a subir.
+- Equipo: también se puede entrar solo con el código y después usar «Restaurar copia de seguridad» con una copia completa del dueño: en un teléfono de miembro la copia reemplaza SU tienda, se mantiene como administrador (nunca dueño), queda al día con lo publicado y sus fotos ya enlazadas con el sitio (no se resuben).
+- Panel: transiciones suaves otra vez, pero seguras: solo aparición gradual (opacidad) al abrir menús/hojas, al cambiar de pantalla, en avisos y en la pantalla de «trabajando», y cambio suave de color al tocar botones. No usa movimientos (transform) en las hojas, que era lo que dejaba restos pintados en el teléfono. Se desactivan si el teléfono tiene «reducir animaciones».
+
+Versión 183
+- Equipo: al entrar solo con el código ya NO se baja todo el sitio (fotos incluidas). Las fotos llegan al restaurar la copia completa del dueño. Después, en las sincronizaciones, un teléfono de equipo solo baja las fotos de productos nuevos que el dueño agregó (no las de todo el catálogo).
+
+Versión 184
+- Antes de publicar, revisión automática (solo avisa si encuentra algo): productos con precio en cero, sin categoría o con foto que no está en el teléfono. Puedes «Publicar igual» o cancelar. (También se arregló que la pantalla «Publicando…» tapaba los avisos de confirmación.)
+- Historial de cambios: cada publicación anota quién y cuándo cambió precios, existencias (agotado/disponible), productos ocultos, agregados o quitados. Se ve en «Equipo» → «Últimos cambios publicados».
+- Equipo: un producto que el miembro edita sin conocer su cantidad ya no queda «agotado» al publicar.
+- Pedidos: botón «Imprimir» en cada pedido (aparece si hay servidor de la PC configurado). Para activarlo en la PC: poner agregar_impresion_pedidos.ps1 junto a servidor_pedidos.ps1 y ejecutarlo una vez; reiniciar el servidor.
+- Aviso de pedido nuevo: notificación del teléfono cuando entra un pedido (revisa GitHub cada ~2 minutos mediante un servicio en segundo plano; necesita el token de pedidos). Se puede apagar en «Cuenta y conexión» → «Avisar en el teléfono cuando entre un pedido». Si la app está abierta no se duplica.
+- Pedidos por SMS sin internet: si «Los pedidos me llegan por» = SMS, la app pide el permiso de SMS; los mensajes con pedido se guardan aunque la app esté cerrada y entran solos a la lista al abrirla (o en segundos si está abierta).
+- Compilación: plugin nuevo «Avisos» (inject-avisos.sh / quitar-avisos.sh). Si fallara al compilar, el workflow reintenta sin él y luego sin Nativo.
+
+Versión 185
+- Lista negra: botón "No vino" en pedidos confirmados. A la 3ª vez que un cliente (por teléfono) no retira, queda bloqueado: no puede pedir ni ver el catálogo (pantalla "No disponible"). En Clientes > "No retiran sus pedidos" puedes Desbloquear. Hay que publicar para que llegue al catálogo.
+- Pedidos por SMS: ahora pide permiso de SMS también con servidor/token, lee la bandeja como respaldo y explica "Permitir ajustes restringidos" (Android 13+).
+- Catálogo compartido: el botón Atrás deshace filtros/categoría/búsqueda antes de salir. Plantilla 185: publica una vez para que los clientes la reciban.
+
+Versión 186
+- Si editas un pedido en el panel (productos, cantidades), se vuelve a enviar a la PC y allí se actualiza también (necesita el servidor_pedidos.ps1 nuevo).
+- Imprimir pedido: ahora manda la referencia y la PC usa el mismo recibo de Cuentas y gastos > Pedidos.
