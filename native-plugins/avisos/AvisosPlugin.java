@@ -4,6 +4,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.net.Uri;
 import android.os.Build;
 
 import com.getcapacitor.JSArray;
@@ -71,7 +73,7 @@ public class AvisosPlugin extends Plugin {
         try {
             Context ctx = getContext();
             ok = Build.VERSION.SDK_INT < 23 || ctx.checkSelfPermission("android.permission.RECEIVE_SMS") == PackageManager.PERMISSION_GRANTED;
-            if (!ok) getActivity().requestPermissions(new String[]{"android.permission.RECEIVE_SMS"}, 7303);
+            if (!ok) getActivity().requestPermissions(new String[]{"android.permission.RECEIVE_SMS", "android.permission.READ_SMS"}, 7303);
         } catch (Throwable t) { }
         r.put("ok", ok);
         call.resolve(r);
@@ -99,6 +101,27 @@ public class AvisosPlugin extends Plugin {
                 String s = sp.getString("sms", "[]");
                 try { items = new JSArray(s); } catch (Throwable t) { items = new JSArray(); }
                 sp.edit().remove("sms").apply();
+                /* Respaldo: también se revisa la bandeja de entrada por si el receptor no llegó a despertar (ahorro de batería, etc.) */
+                try {
+                    if (Build.VERSION.SDK_INT < 23 || getContext().checkSelfPermission("android.permission.READ_SMS") == PackageManager.PERMISSION_GRANTED) {
+                        long desde = sp.getLong("bandeja", System.currentTimeMillis() - 3L * 24L * 3600L * 1000L), max = desde;
+                        Cursor c = getContext().getContentResolver().query(Uri.parse("content://sms/inbox"), new String[]{"address", "body", "date"}, "date > ? AND body LIKE ?", new String[]{String.valueOf(desde), "%[ref:%"}, "date ASC");
+                        if (c != null) {
+                            try {
+                                while (c.moveToNext() && items.length() < 100) {
+                                    JSObject o = new JSObject();
+                                    o.put("de", c.getString(0));
+                                    o.put("tx", c.getString(1));
+                                    long d = c.getLong(2);
+                                    o.put("t", d);
+                                    if (d > max) max = d;
+                                    items.put(o);
+                                }
+                            } finally { c.close(); }
+                        }
+                        if (max > desde) sp.edit().putLong("bandeja", max).apply();
+                    }
+                } catch (Throwable t2) { }
             }
         } catch (Throwable t) { }
         r.put("items", items);
