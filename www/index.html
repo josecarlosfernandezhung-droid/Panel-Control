@@ -3813,7 +3813,8 @@ ACT['ped-imp'] = async function (el) {
   if (ACT['ped-imp'].on) return; ACT['ped-imp'].on = true;
   try {
     var sv = APP.cfg.srv || {}, u = String(sv.url || '').trim().replace(/\/+$/, ''); if (!/^https?:\/\//.test(u)) u = 'http://' + u;
-    var r = await fetchT(u + '/api/tienda/imprimir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: ticketPedido(st, p) }) }, 15000).catch(function () { throw new Error('No se pudo conectar con el servidor. ¿Estás en la misma WiFi y está encendido?'); });
+    if (window.srvPedidos) await window.srvPedidos(st, 6000).catch(function () { }); /* que la PC ya tenga el pedido (imprime con su mismo recibo) */
+    var r = await fetchT(u + '/api/tienda/imprimir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: p.c, texto: ticketPedido(st, p) }) }, 15000).catch(function () { throw new Error('No se pudo conectar con el servidor. ¿Estás en la misma WiFi y está encendido?'); });
     var j = await r.json().catch(function () { return {}; });
     if (r.status === 404 || r.status === 405) throw new Error('El servidor de la PC aún no tiene la impresión de pedidos (ver agregar_impresion_pedidos.ps1).');
     if (!r.ok || j.ok === false) throw new Error(j.error || 'La impresora no respondió.');
@@ -4223,7 +4224,7 @@ ACT['pe-save'] = async function () {
   if (p.desc) { moverStock(st, { it: viejo }, +1); moverStock(st, { it: nuevo }, -1); } /* si el pedido ya había descontado existencias, se ajusta la diferencia */
   p.it = nuevo; p.tot = peTot(nuevo, PE.mon); var ks = Object.keys(p.tot);
   if (ks.length === 1 && ks[0] === st.mp) p.tm = p.tot[st.mp]; else delete p.tm;
-  p.ed = Date.now(); p.eu = p.ed; p.leido = true; touch(st); save(true);
+  p.ed = Date.now(); p.eu = p.ed; p.leido = true; delete p.srvSku; touch(st); save(true);
   PE = null; MODAL.res = null; closeModal(true);
   estadoGH(p);
   if ((APP.cfg.srv || {}).url && window.srvPedidos) window.srvPedidos(st, 8000).then(function () { refresh(); }).catch(function () { });
