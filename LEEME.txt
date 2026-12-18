@@ -840,3 +840,30 @@ Versión 185
 Versión 186
 - Si editas un pedido en el panel (productos, cantidades), se vuelve a enviar a la PC y allí se actualiza también (necesita el servidor_pedidos.ps1 nuevo).
 - Imprimir pedido: ahora manda la referencia y la PC usa el mismo recibo de Cuentas y gastos > Pedidos.
+
+Versión 187
+- Catálogo compartido (plantilla 186): al cerrar la ficha de un producto con la X ya no se quita la categoría/búsqueda ni se pierde el lugar donde ibas. Requiere publicar una vez (cualquier publicación, incluso "solo existencia") para que los clientes reciban la plantilla nueva.
+
+Versión 188
+- Clientes: selector para ordenar (última compra, más pedidos/los que más repiten, los que más han comprado en dinero, más productos, mayor compra promedio, mayor deuda, más antiguos, nuevos, A-Z). Se recuerda la elección.
+- Catálogo compartido (plantilla 187): cuando baja código nuevo, el catálogo se reabre solo (una vez por versión) si no hay hoja abierta, filtro, ni escribiendo, y está arriba. Además se revisa al volver a la app.
+
+Versión 189
+- Monedas y pagos > Tasa de cambio: selector "Mostrar el cambio del dólar a mis clientes" (No / Sí). Con Sí, arriba del catálogo sale una pastilla "$ 1 USD = 540 CUP" (la tasa que ya tienes configurada). Con No desaparece al publicar. Plantilla 188: publica una vez para que los clientes la reciban.
+
+Versión 190
+- Catálogo compartido (plantilla 189): las fotos guardadas en el teléfono ya no dependen del servidor que las entregó (sitio, GitHub o jsdelivr). Antes, al conectar/desconectar o cambiar de red, la misma foto venía de otra dirección y se volvía a bajar. Ahora se reconoce por su ruta y se reutiliza (también sin internet). Además se pide al teléfono que no borre las fotos guardadas.
+
+Versión 191
+- App (APK) para clientes: faltaba el plugin nativo @capacitor/app, por eso el botón Atrás del teléfono no cerraba fichas ni quitaba filtros y salía de la app (el código del catálogo sí lo manejaba, pero sin el plugin nunca se activaba). Ahora se incluye. IMPORTANTE: esto es nativo, no llega por publicar: hay que volver a generar el APK de clientes (Compartir → App (APK) para clientes) y reinstalarlo/actualizarlo en los teléfonos. Con el APK nuevo: Atrás cierra la ficha, luego quita categoría/búsqueda/favoritos, y solo al final sale (con aviso si hay productos en el pedido).
+
+Versión 192
+- Prefactura más rápida (plantilla 190): sale al instante el aviso «Creando la prefactura…»; el logo se prepara en segundo plano al abrir el catálogo y ya no se espera hasta 2,5 s por él (máximo 0,7 s). Llega publicando una vez.
+
+Versión 193
+- Mensajes a los clientes con tu propio texto: en Local y ajustes, junto a «Los pedidos me llegan por», hay dos mensajes: «preguntar si confirma el pedido» y «cuando el pedido queda confirmado». Se escriben una vez y salen igual para todos. Variables: {nombre} {pedido} {tienda} {total} {productos} {entrega} {direccion} {zona}. Vacío = texto de siempre.
+- El botón del pedido (antes solo WhatsApp) ahora abre WhatsApp o el SMS del cliente según «Los pedidos me llegan por»; en pedido nuevo usa el mensaje de «preguntar si confirma», y al pulsar Confirmar usa el de confirmado (también por SMS si así está).
+
+Versión 194
+- Catálogo compartido (plantilla 191): las tiras «Nuevo en…», «Más vendidos» y «Destacados» («Desliza ›») ya no vuelven al principio cuando el cliente cierra la ficha de un producto; se quedan donde iba. Hay que publicar una vez para que llegue a los clientes.
+- Pedidos que llegan por mensaje y pagados por transferencia: el precio de cada producto se redondea igual que en el catálogo (múltiplos de 5), así el panel y el cliente ven la misma cifra.
