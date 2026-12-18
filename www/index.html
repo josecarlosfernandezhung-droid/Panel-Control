@@ -8019,7 +8019,7 @@ ACT['apk-cat'] = async function () {
     var htm = armarHTML(emb), B = g.branch || 'main', slug = (st.slug || slugDe(st.nombre) || 'tienda').replace(/[^a-z0-9]/g, '');
     var appId = 'com.vitrina.' + (/^[a-z]/.test(slug) ? slug : 'c' + slug);
     var cfg = JSON.stringify({ appId: appId, appName: st.nombre || 'Catálogo', webDir: 'www', server: { androidScheme: 'https', cleartext: true }, android: { allowMixedContent: true, backgroundColor: '#f2f6f6' }, plugins: { SplashScreen: { launchAutoHide: true, launchShowDuration: 0 } } }, null, 2);
-    var pkg = JSON.stringify({ name: 'catalogo-clientes', version: '1.0.0', private: true, dependencies: { '@capacitor/android': '^6.1.2', '@capacitor/cli': '^6.1.2', '@capacitor/core': '^6.1.2', '@capacitor/filesystem': '^6.0.1', '@capacitor/share': '^6.0.2', '@capacitor/text-zoom': '^6.0.0' } }, null, 2);
+    var pkg = JSON.stringify({ name: 'catalogo-clientes', version: '1.0.0', private: true, dependencies: { '@capacitor/android': '^6.1.2', '@capacitor/app': '^6.0.0', '@capacitor/cli': '^6.1.2', '@capacitor/core': '^6.1.2', '@capacitor/filesystem': '^6.0.1', '@capacitor/share': '^6.0.2', '@capacitor/text-zoom': '^6.0.0' } }, null, 2);
     setBusyText('Comprobando la conexión con GitHub…');
     try { await window.ghx(''); } catch (e0) { throw new Error(/Token inv/i.test(e0.message) ? 'GitHub rechaza el token guardado (' + g.owner + '/' + g.repo + '). Entra a Menú → Cuenta y conexión, pega de nuevo el token (sin espacios) y guarda.' : e0.message); }
     setBusyText('Subiendo archivos a GitHub…');
