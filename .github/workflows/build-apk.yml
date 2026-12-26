@@ -43,6 +43,14 @@ jobs:
         run: |
           grep -q usesCleartextTraffic android/app/src/main/AndroidManifest.xml || sed -i '0,/<application/s//<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml || true
 
+      - name: Permiso de ubicacion (fijar la ubicacion del local)
+        run: |
+          MF=android/app/src/main/AndroidManifest.xml
+          for n in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do
+            grep -q "android.permission.$n" $MF || sed -i "0,/<application/s//<uses-permission android:name=\"android.permission.$n\" \/>\n    <application/" $MF
+          done
+          grep -n "LOCATION" $MF || true
+
       - name: Icono de la app
         run: |
           if ! command -v convert >/dev/null 2>&1; then
