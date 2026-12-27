@@ -1,3 +1,67 @@
+
+v31 (codigo de catalogo 227) — sobre tu v30-fix-8
+- TARJETA DEL PRODUCTO (Compartir en los detalles): imagen vertical 1080x1920 como el modelo: logo redondo + nombre, categoria en rojo, foto en tarjeta blanca con sombra, nombre grande DEBAJO de la tarjeta (sin solaparse), precio grande en rojo "CUP 6500", telefono (con nombre de contacto si lo hay) y direccion al pie.
+- CABECERA del catalogo: se quitaron los estilos del modo "moderno" que cambiaban la cabecera y los botones (vuelve a como estaba antes de v29).
+- PANEL: colores originales (se quitaron la paleta nueva y el efecto cristal).
+- ENLACE DE LA APK: si el "Usuario de GitHub" estaba guardado como correo, el enlace salia roto (github.com/correo@gmail.com/...). Ahora se saca el usuario real del repositorio usuario.github.io.
+- iOS: se elimino todo (workflow build-ios.yml, dependencia @capacitor/ios, bloque ios de capacitor.config y textos). El boton Compartir de la app comparte el enlace de la APK (release de GitHub); en iPhone: catalogo web -> Safari -> Anadir a pantalla de inicio.
+
+v30 (codigo de catalogo 226) — corrección botón subir / cohete
+- BOTON SUBIR AL INICIO: centrado abajo, flecha discreta, semitransparente. Al tocarlo sale la animación del cohete (tiembla, despega y sube la página).
+- FIX CLAVE: antes el modo 'bajo rendimiento' (PERF=lo) desactivaba el cohete en casi todos los móviles (4 núcleos o menos). Ahora solo se omite si el sistema tiene 'reducir animaciones'. Hay fallback CSS si Web Animations no está disponible.
+- AVISAME CUANDO LLEGUE: mientras el cliente teclea salen sugerencias de productos que ahora NO hay (agotados); al tocar uno se rellena el nombre exacto y el pedido queda ligado a ese producto, asi cuando vuelva a haber existencias se le avisa con precision.
+
+v29 (codigo de catalogo 225)
+- NOTIFICACIONES NATIVAS (pantalla bloqueada / app cerrada): la APK de clientes lleva un plugin Android que cada ~30 min revisa datos/lite.json y avisa de productos nuevos, ofertas, rebajas y productos que vuelven. Se agrega solo al generar la APK desde el panel (Compartir > App (APK) para clientes): sube native/*.java + inject-novedades.sh. Si no compila con el plugin, el workflow vuelve a compilar sin el y la app sale igual.
+  IMPORTANTE: hay que volver a generar la APK de clientes y reinstalarla una vez. En Xiaomi/Huawei etc. el cliente debe tocar "No te llegan avisos con la pantalla bloqueada" (lista de Novedades) y permitir "Sin restricciones".
+- Publicar: la pastilla "Publicando..." ya no sale antes de confirmar el aviso "Revisa antes de publicar".
+- DISEÑO del catalogo: tarjetas con sombra suave y esquinas grandes, descuento en % (-25%), etiqueta Nuevo, cabecera redondeada, botones y chips con degradado, titulos con acento, buscador con sombra. Respeta temas, modo oscuro y modo de bajo rendimiento.
+
+v28 (codigo de catalogo 224)
+- NOVEDADES EN EL CATALOGO: el cliente ve un aviso "Novedades" (y lista con foto/precio) cuando hay productos nuevos, ofertas, rebajas o productos que vuelven a tener existencias. Se calcula comparando con lo ultimo que vio. Con la app en segundo plano usa notificacion del sistema si el telefono la permite.
+- PUBLICAR EN SEGUNDO PLANO: ya no tapa el panel; sale una pastilla con el avance y puedes seguir trabajando.
+- COMPARTIR: se marcan solos los productos que llegaron nuevos (ultima entrada o ultimos 7 dias).
+- BUSCADOR de Compartir: al borrar el texto vuelven todos los productos.
+
+BLOQUEO MANUAL DE CLIENTES (v27)
+Panel > Clientes > "Clientes bloqueados": escribe el telefono y pulsa Bloquear. Tambien desde la ficha de cada cliente.
+Luego toca PUBLICAR. El catalogo valida el telefono (hash de los ultimos 8 digitos) y, si reinstala, vuelve a pedir el telefono y queda bloqueado.
+
+Actualizar mas rapido y barra honesta (codigo 223)
+----------------------------------------
+- «Forzar actualizacion» / deslizar: antes probaba las rutas del sitio una por una (cada una hasta 12 s, dos veces) y la barra se quedaba clavada en 92 % si una fallaba. Ahora prueba todas a la vez y toma la primera que responde, con maximo 9 s por intento; la barra avanza por etapas reales y termina. Si ninguna responde, avisa el motivo.
+
+Ubicacion del local (arreglo)
+---------------------------
+- «Usar mi ubicacion» ahora funciona: la app declara el permiso de ubicacion (hay que COMPILAR e INSTALAR de nuevo el APK del panel; Android pedira «Permitir»). Si lo negaste antes: Ajustes → Aplicaciones → Catalogo → Permisos → Ubicacion. Si el GPS tarda, reintenta con menor precision; y siempre queda «Pegar enlace de mapa».
+
+Barra de progreso única (código 222)
+-----------------------------------
+- Al deslizar hacia abajo para actualizar ya sale UNA sola barra (la de arriba); el botón «Forzar actualización» no muestra otra al mismo tiempo. Con el botón, la barra sale dentro del botón y no se puede iniciar el deslizar a la vez.
+
+Temporadas del catálogo compartido: Navidad, Fin de Año y Año Nuevo
+---------------------------------------------------------------------
+- En el panel: Menú → Apariencia → tarjeta «🎄 Temporadas». Ahí eliges el modo:
+  Apagado / Automático (por fechas) / Siempre Navidad / Siempre Fin de Año / Siempre Año Nuevo.
+- En «Automático» cada portada se pone sola en sus fechas (se repiten cada año). Por defecto:
+  Navidad 1-dic al 26-dic, Fin de Año 27-dic al 31-dic, Año Nuevo 1-ene al 7-ene. Puedes cambiar las fechas.
+- Cada temporada cambia colores, ramas/luces/gorros, cintas, balones y botones, y hace caer cosas
+  (copos y regalos en Navidad; confeti, estrellas y fuegos artificiales en Fin de Año y Año Nuevo).
+- Para cada temporada puedes subir tu propia portada y logotipo (si no subes, se usan los normales; al subir logo/portada de temporada se ocultan los adornos que se le dibujan encima).
+- Después de cambiar algo hay que PUBLICAR. El cambio de día lo hace la app sola según la fecha del teléfono.
+- Respeta «reducir movimiento» del teléfono (sin caída ni parpadeo).
+- Cambiar logo/portada: Menú → Apariencia. Al publicar (Publicar todo o «Solo existencias y precios») el nuevo logo y portada llegan también a los catálogos compartidos ya instalados.
+- Código del catálogo versión 220: PUBLICAR para que lo tomen las apps ya instaladas.
+
+Fotos guardadas en el teléfono sin conexión (catálogo compartido / APK de clientes)
+-----------------------------------------------------------------------------------
+- Antes: las fotos que vienen de internet (productos nuevos o con foto cambiada) solo se guardaban si el cliente las veía con conexión; con poca o ninguna conexión muchas salían en blanco.
+- Ahora: en cuanto hay internet, el catálogo baja en segundo plano TODAS las fotos que falten (de a 3) y las guarda en el teléfono (tarjeta y ficha grande). Se queda con ellas hasta que la foto de verdad cambie en el sitio.
+- Si un intento falla (señal mala), reintenta solo: al volver la conexión, al abrir la app y cada pocos minutos.
+- Si una foto cambió y la nueva aún no se bajó, se sigue viendo la anterior; cuando la nueva queda guardada, se cambia sola.
+- Sin conexión, si falta la medida grande de una foto, usa la guardada más pequeña en vez de dejar el hueco.
+- Para que lo tomen las apps ya instaladas: PUBLICAR desde el panel (se actualiza el código del catálogo, versión 192). Para clientes nuevos: volver a crear la app (APK).
+
 Productos que vuelven a tener stock (servidor)
 ---------------------------------------------
 - Si un producto estaba agotado y el servidor de pedidos le pone cantidad de
@@ -867,3 +931,86 @@ Versión 193
 Versión 194
 - Catálogo compartido (plantilla 191): las tiras «Nuevo en…», «Más vendidos» y «Destacados» («Desliza ›») ya no vuelven al principio cuando el cliente cierra la ficha de un producto; se quedan donde iba. Hay que publicar una vez para que llegue a los clientes.
 - Pedidos que llegan por mensaje y pagados por transferencia: el precio de cada producto se redondea igual que en el catálogo (múltiplos de 5), así el panel y el cliente ven la misma cifra.
+
+
+=== ANIMACIONES (versión con fotos sin conexión) ===
+Catálogo compartido (clientes):
+ - Corazón de favoritos: se llena de líquido rojo y las olas se calman; al volver a tocar se vacía.
+ - Categorías (Todo, Favoritos...): píldora que se desliza (el borde delantero se adelanta y el trasero lo alcanza).
+ - Fotos: esqueleto con brillo que se descubre de izquierda a derecha al llegar la foto (no se repite en fotos ya vistas).
+ - Lupa: botón redondo que se desenrolla en un campo "Buscar productos" con ⌘K (Ctrl+K en el ordenador).
+ - "Orden": menú que crece desde el propio botón.
+ - "Vaciar pedido": hay que mantener pulsado 1,5 s (relleno rojo → "Eliminado").
+ - "Forzar actualización": el botón se convierte en barra de progreso con porcentaje.
+Panel:
+ - Interruptores elásticos (todos los .sw).
+ - Botones de eliminar que pedían confirmación: mantén pulsado para borrar (producto, cliente, promoción, opinión, persona del equipo, pedido, tienda).
+ - Pantalla "Un momento…": barra con porcentaje cuando el mensaje trae avance (3/10, 80%).
+ - Orden de clientes: menú que crece desde el botón.
+Todo respeta "reducir movimiento" del sistema. Versión de plantilla: 194 (se actualiza sola al publicar).
+
+=== CORRECCIONES (versión 195 de la plantilla) ===
+ - El esqueleto ya no cubre la pantalla: solo aparece dentro de las fotos, y solo si tardan más de un instante; al llegar la foto hace un fundido suave.
+ - Precarga de fotos: al bajar rápido las fotos se piden con antelación (como en el navegador).
+ - Producto que "cae" al carrito al tocar +.
+ - "Ver pedido" sube desde abajo con rebote suave y baja al vaciar el pedido.
+ - Panel: barra inferior con luz que se desliza hasta la sección elegida (como el vídeo de referencia), pestañas Hoy/7/30/90 y filtros de Productos con píldora deslizante, menú ⋮ de Productos como ventana que crece desde el botón, y las ventanas emergentes suben con suavidad.
+
+=== AJUSTES (v3) ===
+ - Interruptores de Inicio (Cierre temporal, Ocultar agotados): el botón se estira y rebota aunque la pantalla se redibuje al tocar.
+ - Selector Hoy / 7 / 30 / 90 días: siempre en una sola línea y con separación bajo «Resumen».
+ - Ventas entregadas: ahora se cuentan por el día en que se entregó el pedido (la última vez que cambió a «entregado»), no por el día en que se hizo.
+
+=== AJUSTES (v4, plantilla 197) ===
+ - Carrito: la foto del producto sale desde su tarjeta, sube un poco y cae dentro de "Ver pedido" (antes arrancaba en la esquina de la pantalla).
+ - Categorías: al elegir una, la barra conserva su posición y centra la categoría elegida (ya no vuelve al principio).
+ - Al cambiar de categoría u orden, los productos entran uno a uno con un deslizamiento suave en vez de cambiar de golpe.
+
+=== AJUSTES (v5, plantilla 198) ===
+ - Scroll muy rápido en el catálogo: las opiniones y el pie de página se ocultan mientras queden productos por cargar (ya no se cuelan en medio de la lista) y aparecen al terminar o con el atajo "Ver opiniones".
+ - Red de seguridad: si la carga de más productos se quedara detenida, se reactiva sola en ~1,3 s.
+ - Se quitó content-visibility de las tarjetas (causaba cuadros vacíos y saltos al bajar muy rápido).
+
+=== OPTIMIZACIÓN (v6, plantilla 199) ===
+ - Las animaciones ya no revisan toda la pantalla en cada cambio: solo los elementos nuevos (importante con cientos de productos y al bajar rápido).
+ - Menos trabajo en segundo plano (la vigilancia de carga se pausa con la app oculta y revisa cada 0,5 s).
+ - Revisados y probados: catálogo (corazón, categorías, búsqueda, orden, carrito, fotos, scroll rápido con 240 productos) y panel (interruptores, mantener para borrar, barra inferior, pestañas, menú ⋮, ventas por fecha de entrega).
+
+=== FICHA DE PRODUCTO Y CARRITO (v7, plantilla 200) ===
+ - Al abrir un producto, su foto vuela desde la tarjeta hasta la galería; el resto de la ficha entra escalonado.
+ - Al abrir el carrito (o cualquier hoja) sube desde abajo con rebote, el fondo se oscurece suavemente y el contenido entra uno a uno.
+ - Al cerrar (X, tocar fuera o botón Atrás) la hoja baja y el fondo se desvanece, en vez de desaparecer de golpe.
+ - Con "reducir movimiento" del sistema todo esto se desactiva.
+ - Corrección: los productos con opciones ya no hacen el salto al carrito (abren su ficha), y el aviso "mantén pulsado" del catálogo ahora se muestra.
+
+=== AJUSTES DEL CARRITO (v8, plantilla 201) ===
+ - Productos con opciones: ya no cae la foto al tocar "+" en la tarjeta (solo abre la ficha). La foto cae cuando eliges la opción y pulsas "Agregar al pedido".
+ - En el carrito y en las sugerencias, cada producto cae con su propia foto (antes siempre salía la misma).
+
+=== FOTO DE LA FICHA (v9, plantilla 202) ===
+ - Al abrir un producto la foto viaja de la tarjeta a la galería sin deformarse (antes se estiraba) y se funde con la foto real sin salto.
+ - Al cerrar, la foto vuelve a su tarjeta con el mismo movimiento al revés mientras la hoja se desvanece. Si la tarjeta ya no se ve, la hoja baja y se desvanece.
+ - Al agregar al pedido desde la ficha, la foto cae al carrito (no vuelve a la tarjeta).
+
+=== v10 (plantilla 203) ===
+CATALOGO
+- Al enviar el pedido: check que se dibuja + confeti sobre «¡Pedido listo!».
+- Deslizar hacia abajo desde arriba = actualizar precios y existencias, con barra y porcentaje.
+- Carrito: el numero de cantidad gira al cambiar; al quitar un producto la fila se pliega.
+- Categorias, Favoritos y orden: las tarjetas visibles salen deslizando y entran las nuevas.
+- «Avisame cuando llegue»: al llegar el producto (con el catalogo abierto o en segundo plano) vibra y avisa; en APK usa notificacion local SOLO si el plugin @capacitor/local-notifications esta instalado (no se agrego al package.json: sin red no se pudo verificar). Con la app cerrada no puede avisar (haria falta un servidor de notificaciones push).
+- Moviles justos: si mide menos de ~28 cuadros/s sostenidos (o muy poca RAM) apaga las animaciones y lo recuerda 3 dias. Forzar: ?fx=lite  /  desactivar: ?fx=full
+PANEL
+- Lupa desplegable tambien en Productos, Pedidos y Clientes.
+- «Publicar todo» se vuelve barra de progreso en el propio boton (sin pantalla completa de espera).
+- Marcar «Entregado»: destello verde + check; las cifras del Resumen suben contando.
+- «Pedidos» del Resumen cuenta los entregados por fecha de entrega (igual que las ventas).
+
+=== v11 (plantilla 204) ===
+- Quitado: salida/entrada de tarjetas al cambiar categoria/favoritos/orden (queda solo la entrada suave de antes), giro de cantidad y pliegue de fila en el carrito.
+- Carrito: al tocar + o − ya no se anima nada al repintar (antes todo el contenido se desvanecia de nuevo en cada toque: ese era el parpadeo).
+- Foto/hoja de producto: sin foto fantasma ni fundido translucido; solo sube/baja con un rebote suave (menos pestañeo). Sin esqueleto de carga dentro de las hojas.
+
+
+
+RENDIMIENTO: se adapta solo a gama baja/media/alta (data-perf), tablet y PC.
