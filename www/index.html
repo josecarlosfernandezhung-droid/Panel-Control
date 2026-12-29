@@ -4138,16 +4138,21 @@ async function cifrarGH(txt, pkb64) {
 }
 function hayEquipo() { var st = ST(); return !!(APP.rol || (st && st.equipo && st.equipo.length)); }
 /* Cambio de estado de un pedido: se avisa a los demás dispositivos del equipo por GitHub (cifrado) */
+function estadoPay(ped) {
+  var o = ped.ed ? { c: ped.c, es: ped.es, t: ped.eu, nr: ped.nr ? 1 : 0, ed: ped.ed, it: ped.it, tm: ped.tm, tot: ped.tot } : { c: ped.c, es: ped.es, t: ped.eu, nr: ped.nr ? 1 : 0 };
+  if (ped.mj && ped.mj.n) o.mj = { n: String(ped.mj.n).slice(0, 40), t: String(ped.mj.t || '').slice(0, 24) }; if (ped.hist && ped.hist.length) o.h = ped.hist.slice(-12);
+  return o;
+}
 async function estadoGH(ped) {
   try {
     var g = APP.cfg.gh || {}, ped0 = APP.cfg.ped; if (!hayEquipo() || !g.tokenPed || !ped0 || !ped0.pub) return; var gs = G();
-    await fetchT('https://api.github.com/repos/' + gs.owner + '/' + gs.repo + '/issues', { method: 'POST', headers: { Authorization: 'Bearer ' + g.tokenPed, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Estado ' + ped.c + ' ' + ped.eu, labels: ['pedido'], body: await cifrarGH('ESTADO-V1 ' + JSON.stringify(ped.ed ? { c: ped.c, es: ped.es, t: ped.eu, nr: ped.nr ? 1 : 0, ed: ped.ed, it: ped.it, tm: ped.tm, tot: ped.tot } : { c: ped.c, es: ped.es, t: ped.eu, nr: ped.nr ? 1 : 0 }), ped0.pub) }) }, 20000);
+    await fetchT('https://api.github.com/repos/' + gs.owner + '/' + gs.repo + '/issues', { method: 'POST', headers: { Authorization: 'Bearer ' + g.tokenPed, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Estado ' + ped.c + ' ' + ped.eu, labels: ['pedido'], body: await cifrarGH('ESTADO-V1 ' + JSON.stringify(estadoPay(ped)), ped0.pub) }) }, 20000);
   } catch (e) { }
 }
 function esStats(it) { return (it.labels || []).some(function (l) { return l && l.name === 'stats'; }); }
 /* Equipo: cuando el dueño publica, el teléfono del miembro trae solo los cambios (productos, precios, existencias, fotos nuevas). Compara el sha de un archivo de pocos bytes: casi no gasta datos. */
 async function equipoCatalogo() {
-  var st = ST(); if (!APP.rol || !st || (APP.rol === 'Administrador' && st.dirty) || equipoCatalogo.on || (window.importar && window.importar.hay && window.importar.hay()) || Date.now() - (equipoCatalogo.ts || 0) < 90000) return 0;
+  var st = ST(); if (!APP.rol || !st || (APP.rol === 'Administrador' && st.dirty) || equipoCatalogo.on || (window.importar && window.importar.hay && window.importar.hay()) || Date.now() - (equipoCatalogo.ts || 0) < 25000) return 0;
   equipoCatalogo.on = true; equipoCatalogo.ts = Date.now();
   try {
     var f = await window.ghx('/contents/datos/v.json?ref=' + encodeURIComponent(G().branch || 'main')), sha = f && f.sha;
@@ -4219,7 +4224,7 @@ async function pedidosGitHub(sub) {
     } else if (/^VISITA-V1 /.test(tx)) {
       try { var vv = JSON.parse(tx.slice(9)); if (vv && vv.c && registraVisita(st, vv)) cambio = true; } catch (e) { }
     } else if (/^ESTADO-V1 /.test(tx)) {
-      try { var e2 = JSON.parse(tx.slice(10)), pd = st.pedidos.filter(function (x) { return x.c === e2.c; })[0]; if (pd && ESTADOS[e2.es] && +e2.t > (pd.eu || 0)) { var antes = pd.es; if (e2.it && e2.it.length && +e2.ed > (pd.ed || 0)) { if (pd.desc) { moverStock(st, { it: pd.it }, +1); moverStock(st, { it: e2.it }, -1); } pd.it = e2.it; pd.tot = e2.tot || pd.tot; if (e2.tm != null) pd.tm = e2.tm; else delete pd.tm; pd.ed = +e2.ed; } pd.es = e2.es; pd.eu = +e2.t; if (e2.nr) { pd.nr = 1; pd.nrAt = pd.nrAt || +e2.t; } else { delete pd.nr; delete pd.nrAt; } ajustarStock(st, pd, antes, e2.es); cambio = true; } } catch (e) { }
+      try { var e2 = JSON.parse(tx.slice(10)), pd = st.pedidos.filter(function (x) { return x.c === e2.c; })[0]; if (pd && ESTADOS[e2.es] && +e2.t > (pd.eu || 0)) { var antes = pd.es; if (e2.it && e2.it.length && +e2.ed > (pd.ed || 0)) { if (pd.desc) { moverStock(st, { it: pd.it }, +1); moverStock(st, { it: e2.it }, -1); } pd.it = e2.it; pd.tot = e2.tot || pd.tot; if (e2.tm != null) pd.tm = e2.tm; else delete pd.tm; pd.ed = +e2.ed; } pd.es = e2.es; pd.eu = +e2.t; if (e2.mj && e2.mj.n) pd.mj = { n: String(e2.mj.n).slice(0, 40), t: String(e2.mj.t || '').slice(0, 24) }; if (e2.h && e2.h.length && e2.h.length >= (pd.hist || []).length) pd.hist = e2.h.slice(-12); if (e2.nr) { pd.nr = 1; pd.nrAt = pd.nrAt || +e2.t; } else { delete pd.nr; delete pd.nrAt; } ajustarStock(st, pd, antes, e2.es); cambio = true; } } catch (e) { }
     } else {
       try { leerPedidosWA(st, tx).forEach(function (o) { if (mezclaPedido(st, o)) { n++; cambio = true; } }); } catch (e) { pedidosGitHub.err = pedidosGitHub.err || 'proceso: ' + e.message; continue; }
     }
@@ -9883,6 +9888,7 @@ ROUTES.unshift([/^\/conexion$/, function () {
     <label class="lbl">Días para contar ventas</label><input class="in" type="number" data-f="srv.dias" value="${sv.dias}">
     <label class="lbl">Enviar pedidos y cambios a la PC automáticamente</label><select class="in" data-f="srv.auto"><option value=""${sv.auto !== 'no' ? ' selected' : ''}>Sí: al llegar un pedido o cambiar algo</option><option value="no"${sv.auto === 'no' ? ' selected' : ''}>No, solo cuando yo lo pida</option></select>
     <label class="lbl">Traer stock y ventas automáticamente</label><select class="in" data-f="srv.autoStock"><option value=""${sv.autoStock !== 'si' ? ' selected' : ''}>No, solo con el botón</option><option value="si"${sv.autoStock === 'si' ? ' selected' : ''}>Sí, cada 10 minutos con el panel abierto</option></select>
+    <label class="lbl">Enviar mis cambios al equipo automáticamente</label><select class="in" data-f="autoPub"><option value=""${c.autoPub !== 'no' ? ' selected' : ''}>Sí: precios, existencias y ocultos se publican solos (si hay equipo)</option><option value="no"${c.autoPub === 'no' ? ' selected' : ''}>No, solo con el botón Publicar</option></select>
     <label class="lbl">Catálogo de clientes: pago por defecto</label><select class="in" data-f="srv.tiendaMetodo"><option value="Transferencia"${(sv.tiendaMetodo || 'Transferencia') === 'Transferencia' ? ' selected' : ''}>Transferencia (precio x2)</option><option value="Efectivo"${sv.tiendaMetodo === 'Efectivo' ? ' selected' : ''}>Efectivo</option><option value="USD"${sv.tiendaMetodo === 'USD' ? ' selected' : ''}>USD (desde el precio en efectivo)</option></select>
     <label class="lbl">Catálogo de clientes: aviso arriba</label><input class="in" data-f="srv.tiendaAviso" value="${sv.tiendaAviso == null ? AVISO_DEF : sv.tiendaAviso}" placeholder="Texto que ven los clientes sobre el método de pago">
     <div class="wr" style="margin-top:10px"><button class="btn pri sm" data-act="srv-test">Probar</button><button class="btn sm" data-act="srv-sync">Traer stock y ventas</button></div></div>
@@ -10168,8 +10174,10 @@ ACT['bk-crear'] = async function (el) {
     else if (F.fallo > 0 && !F.leidos) { toast('No se pudieron descifrar ' + F.fallo + ' avisos de GitHub: se cifraron con otra llave que no es la de este panel' + ex, 'bad', 12000); refresh(); }
     else { toast((/opiniones/.test(location.hash) ? 'No hay opiniones nuevas' : 'No hay pedidos nuevos') + ex, '', 8000); refresh(); }
   };
-  function auto() { var g = APP.cfg.gh || {}; if (!g.tokenPed || !ST() || Date.now() - ult < 120000) return; ult = Date.now(); pedidosGitHub().then(function (n) { var no = pedidosGitHub.op || 0; if (n > 0) { toast(n + (n === 1 ? ' pedido nuevo' : ' pedidos nuevos')); if (/pedidos/.test(location.hash)) refresh(); } else if (no > 0) { toast(no + (no === 1 ? ' opinión nueva' : ' opiniones nuevas')); if (/opiniones/.test(location.hash)) refresh(); } }).catch(function () { }); }
+  function auto() { var g = APP.cfg.gh || {}; if (!g.tokenPed || !ST() || Date.now() - ult < (hayEquipo() ? 45000 : 120000)) return; ult = Date.now(); pedidosGitHub().then(function (n) { var no = pedidosGitHub.op || 0; if (n > 0) { toast(n + (n === 1 ? ' pedido nuevo' : ' pedidos nuevos')); if (/pedidos/.test(location.hash)) refresh(); } else if (no > 0) { toast(no + (no === 1 ? ' opinión nueva' : ' opiniones nuevas')); if (/opiniones/.test(location.hash)) refresh(); } }).catch(function () { }); }
   setTimeout(auto, 5000);
+  setInterval(function () { if (!document.hidden && hayEquipo()) auto(); }, 30000);
+  window.addEventListener('online', function () { setTimeout(auto, 1500); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') auto(); });
 })();
 
@@ -10195,6 +10203,26 @@ ACT['bk-crear'] = async function (el) {
   setTimeout(function () { sync(true); }, 8000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { hasta = 0; sync(false); } });
   window.srvAuto = pronto;
+})();
+(function () {
+  var T = null, run = false;
+  function activo() { var g = APP.cfg.gh || {}; return !!g.owner && APP.cfg.autoPub !== 'no' && hayEquipo(); }
+  function pronto(ms) { clearTimeout(T); T = setTimeout(go, ms); }
+  async function go() {
+    T = null; if (run || !activo()) return; var st = ST(); if (!st || !st.pubAt || (st.u || 0) <= (st.apU || 0)) return;
+    if (navigator.onLine === false || PBG.on || (window.importar && window.importar.hay && window.importar.hay())) { pronto(30000); return; }
+    var bad = ''; try { bad = puedePublicar(st); } catch (e0) { bad = 'x'; } if (bad) return;
+    run = true; var u0 = st.u || 0;
+    try {
+      if (APP.rol === 'Administrador') { var f = await window.ghx('/contents/datos/v.json?ref=' + encodeURIComponent(G().branch || 'main')); if (!f || f.sha !== st.eqV || !st.eqSnap) return; }
+      var r = await pubBg('Enviando cambios al equipo…', function () { return publicar(st, { rapido: true }); });
+      st.apU = u0; save(true); if (r && r.cambiados) toast('Cambios enviados al equipo ✓');
+      if ((st.u || 0) > u0) pronto(15000);
+    } catch (e) { if (!/todavia no tiene|no se public/i.test((e && e.message) || '')) pronto(120000); }
+    finally { run = false; }
+  }
+  var tc2 = touch; touch = function () { var r = tc2.apply(this, arguments); if (activo()) pronto(15000); return r; };
+  window.pubAuto = pronto;
 })();
 (function () { var pp = puedePublicar; puedePublicar = function (st) { if (APP.rol && APP.rol !== 'Administrador') return 'Tu rol en el equipo no puede publicar.'; return pp(st); }; })();
 })();
