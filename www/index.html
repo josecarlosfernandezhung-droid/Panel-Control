@@ -4009,8 +4009,10 @@ ACT['cli-nota'] = function (el) { var k = el.getAttribute('data-k'); pedirTexto(
 function pedDesfase(p) {
   if (p.tm == null || !(p.it || []).length) return null; var mon = p.mon || 'CUP', sum = 0;
   for (var i = 0; i < p.it.length; i++) { var x = p.it[i]; if ((x.m || mon) !== mon) return null; sum += num(x.p) * num(x.q); }
-  if (p.en && num(p.en.p) > 0) sum += num(p.en.p);
-  return Math.abs(num(p.tm) - sum) >= 1 ? sum : null;
+  /* el total del mensaje puede incluir el domicilio o no: si coincide con cualquiera de las dos sumas, no hay error */
+  var env = (p.en && num(p.en.p) > 0) ? num(p.en.p) : 0;
+  if (Math.abs(num(p.tm) - sum) < 1 || (env && Math.abs(num(p.tm) - (sum + env)) < 1)) return null;
+  return sum + env;
 }
 function pedCoincide(p, q) {
   var n = norm(q); if (!n) return true; var dg = n.replace(/\D/g, ''), cod = n.replace(/[^a-z0-9]/g, '');
@@ -4051,13 +4053,13 @@ ACT['ped-imp'] = async function (el) {
 window.ticketPedido = ticketPedido;
 /* Mensajes a los clientes con texto propio: «preguntar si confirma» (pedido nuevo) y «ya confirmado». Se escriben una vez en Local y ajustes y salen igual para todos. */
 var MSG_PREG = 'Hola {nombre}, recibimos tu pedido #{pedido} en {tienda}. Total: {total}. ¿Lo confirmamos?';
-var MSG_CONF = 'Hola {nombre} 👋 Tu pedido #{pedido} en {tienda} ya fue confirmado y está armado ✅\n{entrega}\n¡Gracias por tu compra!';
+var MSG_CONF = 'Hola {nombre} 👋 Tu pedido #{pedido} en {tienda} ya fue confirmado ✅\n{entrega}\n¡Gracias por tu compra!';
 function msgPedido(st, p, tipo) {
   var tpl = String(tipo === 'conf' ? st.msgConf : st.msgPreg || '').trim() || (tipo === 'conf' ? MSG_CONF : MSG_PREG);
   var dom = p.en && p.en.t === 'domicilio', nom = String((p.cl && p.cl.n) || '').trim().split(/\s+/)[0];
   var V = { nombre: nom && nom !== 'Cliente' ? nom : '', pedido: codigoVista(p.c), tienda: st.nombre || '', total: totalPedido(p), direccion: st.dir || '', zona: (p.en && p.en.z) || '',
     productos: (p.it || []).map(function (i) { return i.q + ' x ' + i.n + (i.on ? ' (' + i.on + ')' : ''); }).join('\n'),
-    entrega: dom ? 'Coordinamos la entrega' + (p.en.z ? ' en ' + p.en.z : '') + ' contigo por aquí.' : 'Ya puedes pasar a buscarlo' + (st.dir ? ' 📍 ' + st.dir : '') + '.' };
+    entrega: dom ? 'Coordinamos la entrega' + (p.en.z ? ' en ' + p.en.z : '') + ' contigo por aquí.' : (p.es === 'empacado' || p.es === 'listo' ? 'Ya puedes pasar a buscarlo' : 'Te avisamos cuando esté listo para recogerlo') + (st.dir ? ' 📍 ' + st.dir : '') + '.' };
   return tpl.replace(/\{(\w+)\}/g, function (m, k) { return k in V ? V[k] : m; }).replace(/[ \t]+([,.;:!?])/g, '$1').replace(/ {2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 }
 function enlaceMsg(st, tel, m) {
@@ -4068,7 +4070,7 @@ function pedCard(st, p) {
     var desf = pedDesfase(p);
     var e = ESTADOS[p.es] || ESTADOS.nuevo, tel = waNumero(p.cl && p.cl.t);
     var msg = 'Hola ' + ((p.cl && p.cl.n) || '') + ', ' + (p.es === 'confirmado' ? 'tu pedido #' + codigoVista(p.c) + ' en ' + st.nombre + ' está confirmado. Total: ' + totalPedido(p) + '.' : p.es === 'entregado' ? '¡gracias por tu compra en ' + st.nombre + '! Pedido #' + codigoVista(p.c) + '. ¿Nos cuentas qué tal te pareció? Tu opinión nos ayuda mucho.' : 'recibimos tu pedido #' + codigoVista(p.c) + ' en ' + st.nombre + '. Total: ' + totalPedido(p) + '. ¿Lo confirmamos?');
-    if (p.es === 'nuevo') msg = msgPedido(st, p, 'preg'); else if (p.es === 'confirmado') msg = msgPedido(st, p, 'conf'); else if (p.es === 'encamino') msg = msgEnCamino(st, p); else if (p.es === 'empacado') msg = 'Hola ' + ((p.cl && p.cl.n) || '') + ', tu pedido #' + codigoVista(p.c) + ' de ' + st.nombre + ' ya está empacado y listo.';
+    if (p.es === 'nuevo') msg = msgPedido(st, p, 'preg'); else if (p.es === 'confirmado') msg = msgPedido(st, p, 'conf'); else if (p.es === 'encamino') msg = msgEnCamino(st, p); else if (p.es === 'empacado') msg = 'Hola ' + ((p.cl && p.cl.n) || '') + ', tu pedido #' + codigoVista(p.c) + ' de ' + st.nombre + ' ya está empacado' + (p.en && p.en.t === 'domicilio' ? ' y pronto sale hacia ti.' : '. Ya puedes pasar a buscarlo' + (st.dir ? ' 📍 ' + st.dir : '') + '.');
     return html`<div class="card stack" style="padding:14px"><div class="hz"><b class="sp">#${codigoVista(p.c)}</b><span class="chip ${e[1]}">${e[0]}</span></div>
       <div class="help">${fechaHora(p.f)} · ${p.en && p.en.t === 'domicilio' ? 'A domicilio' + (p.en.z ? ' (' + p.en.z + ')' : '') : p.en && p.en.t === 'nota' ? 'Entrega a coordinar' : 'Recogida en el local'}</div>
       <div><b>${p.cl && p.cl.n}</b>${p.cl && p.cl.t ? html` · <a href="tel:${p.cl.t}">${p.cl.t}</a>` : ''}${p.cl && p.cl.d ? html`<div class="help">${p.cl.d}</div>` : ''}</div>
