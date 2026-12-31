@@ -1,2 +1,2 @@
-/* Si usas el servicio de alta (Cloudflare Worker), pon aqui su URL. Ej: "https://alta.tuusuario.workers.dev" */
-window.ALTA_URL = "";
+/* URL del servicio de alta de clientes (Cloudflare Worker) */
+window.ALTA_URL = "https://alta-clientes.tienda-alta.workers.dev";

@@ -3609,6 +3609,7 @@ route(/^\/menu$/, function () {
       <a class="li tap" data-act="nueva-tienda" style="min-height:58px"><div class="th" style="background:var(--soft);color:var(--b)">${ic('plus', 22)}</div><div class="tx"><b>Crear otra tienda</b><span>Tienes ${APP.stores.length} en este teléfono</span></div>${ic('next', 18)}</a></div>
     <div class="card flat">
       ${it('/pedidos', 'orders', 'Pedidos', 'Recibidos por WhatsApp y su estado', nuevos ? nuevos + ' nuevos' : '')}
+      ${it('/informe', 'sheet', 'Informe de ventas', 'Ventas, lo más pedido y mejores clientes')}
       ${it('/clientes', 'user', 'Clientes', 'Historial de compras y lo pendiente por cobrar')}
       ${it('/promociones', 'tag', 'Promociones', 'Descuentos y 2×1 en tu catálogo', promoOn ? promoOn + ' activas' : '')}
       ${it('/opiniones', 'star', 'Opiniones y estadísticas', 'Lo que dicen tus clientes, visitas y datos', sinR ? sinR + (sinR === 1 ? ' nueva' : ' nuevas') : '')}
@@ -3966,6 +3967,69 @@ function esperaHtml(st) {
   })}</div>`;
 }
 ACT['av-del'] = function (el) { var st = ST(); st.avisos = (st.avisos || []).filter(function (a) { return a.c !== el.getAttribute('data-c'); }); touch(st); refresh(); };
+/* ---------------- Informe de ventas (hoy / 7 días / 30 días, con comparación) ---------------- */
+var INF_P = { hoy: ['Hoy', 1], sem: ['Últimos 7 días', 7], mes: ['Últimos 30 días', 30] };
+function infMonto(p, mon, T0) {
+  var s = 0, v;
+  if (p.tm != null) { v = convertir(num(p.tm), p.mon || 'CUP', mon, T0); return v == null ? 0 : v; }
+  Object.keys(p.tot || {}).forEach(function (c) { v = convertir(num(p.tot[c]), c, mon, T0); if (v != null) s += v; });
+  return s;
+}
+function infCalc(st, desde, hasta) {
+  var mon = st.mp || 'CUP', T0 = tasasEfectivas(st), R = { mon: mon, n: 0, ent: 0, nuevos: 0, cancel: 0, noVino: 0, total: 0, domi: 0, local: 0, prod: {}, cli: {}, dia: {}, zona: {}, mj: {} };
+  var prim = {};
+  (st.pedidos || []).forEach(function (p) { var k = clienteKey(p); if (k && (!prim[k] || p.f < prim[k])) prim[k] = p.f; });
+  R.nuevosCli = 0; R.repiten = 0;
+  (st.pedidos || []).forEach(function (p) {
+    if (!(p.f >= desde && p.f < hasta)) return;
+    if (p.es === 'cancelado') { if (p.nr) R.noVino++; else R.cancel++; return; }
+    if (p.es === 'nuevo') { R.nuevos++; return; }
+    var m = infMonto(p, mon, T0); R.n++; R.total += m; if (p.es === 'entregado') R.ent++;
+    var dm = p.en && p.en.t === 'domicilio'; if (dm) { R.domi++; var z = (p.en.z || 'Sin zona'); R.zona[z] = (R.zona[z] || 0) + 1; } else R.local++;
+    if (p.mj && p.mj.n) R.mj[p.mj.n] = (R.mj[p.mj.n] || 0) + 1;
+    var d = new Date(p.f).toLocaleDateString('es', { timeZone: TZ, weekday: 'long' }); R.dia[d] = (R.dia[d] || 0) + m;
+    (p.it || []).forEach(function (i) {
+      var k = String(i.id || i.n), pr = R.prod[k] || (R.prod[k] = { n: i.n, q: 0, m: 0 }), v = convertir(num(i.p) * num(i.q), i.m || p.mon || 'CUP', mon, T0);
+      pr.q += num(i.q); pr.m += v == null ? 0 : v;
+    });
+    var ck = clienteKey(p); if (ck) { var c = R.cli[ck] || (R.cli[ck] = { n: (p.cl && p.cl.n) || 'Cliente', t: (p.cl && p.cl.t) || '', c: 0, m: 0 }); c.c++; c.m += m; }
+  });
+  Object.keys(R.cli).forEach(function (k) { if (prim[k] >= desde) R.nuevosCli++; else R.repiten++; });
+  R.ticket = R.n ? R.total / R.n : 0;
+  return R;
+}
+function infRango(k) { var d = (INF_P[k] || INF_P.sem)[1], fin = Date.now() + 1, ini = k === 'hoy' ? (function () { var x = new Date(); x.setHours(0, 0, 0, 0); return x.getTime(); })() : fin - d * 864e5; return { ini: ini, fin: fin, ant: ini - (fin - ini) }; }
+function infTop(o, f, n) { return Object.keys(o).map(function (k) { return o[k]; }).sort(function (a, b) { return f(b) - f(a); }).slice(0, n); }
+function infPct(a, b) { if (!b) return a ? '▲ nuevo' : '—'; var x = Math.round((a - b) / b * 100); return (x >= 0 ? '▲ ' : '▼ ') + Math.abs(x) + '%'; }
+function infTexto(st, k, R, A) {
+  var f = function (n) { return fmtMoney(Math.round(n), R.mon); }, L = ['📊 *Informe · ' + st.nombre + '*', INF_P[k][0], '',
+    '💰 Ventas: ' + f(R.total) + ' (' + infPct(R.total, A.total) + ' vs. período anterior)', '🧾 Pedidos: ' + R.n + ' · entregados ' + R.ent + ' · ticket medio ' + f(R.ticket)];
+  if (R.nuevos) L.push('⏳ Sin confirmar: ' + R.nuevos);
+  if (R.cancel || R.noVino) L.push('❌ Cancelados: ' + R.cancel + ' · no vinieron: ' + R.noVino);
+  L.push('🛵 A domicilio: ' + R.domi + ' · en el local: ' + R.local);
+  var tp = infTop(R.prod, function (x) { return x.q; }, 5); if (tp.length) { L.push('', '🏆 Más pedidos:'); tp.forEach(function (x, i) { L.push((i + 1) + '. ' + x.n + ' ×' + x.q); }); }
+  var tc = infTop(R.cli, function (x) { return x.m; }, 3); if (tc.length) { L.push('', '👥 Mejores clientes:'); tc.forEach(function (x) { L.push('• ' + x.n + ' — ' + x.c + ' ped. · ' + f(x.m)); }); L.push('Clientes nuevos: ' + R.nuevosCli + ' · repiten: ' + R.repiten); }
+  return L.join('\n');
+}
+route(/^\/informe$/, function () {
+  var st = ST(), k = APP.ui.inf || 'sem'; if (!INF_P[k]) k = 'sem';
+  var rg = infRango(k), R = infCalc(st, rg.ini, rg.fin), A = infCalc(st, rg.ant, rg.ini), f = function (n) { return fmtMoney(Math.round(n), R.mon); };
+  var tp = infTop(R.prod, function (x) { return x.q; }, 5), tc = infTop(R.cli, function (x) { return x.m; }, 5), dias = Object.keys(R.dia).sort(function (a, b) { return R.dia[b] - R.dia[a]; }), zs = Object.keys(R.zona).sort(function (a, b) { return R.zona[b] - R.zona[a]; }).slice(0, 4), mjs = Object.keys(R.mj).sort(function (a, b) { return R.mj[b] - R.mj[a]; });
+  var txt = infTexto(st, k, R, A), wa = 'https://wa.me/?text=' + encodeURIComponent(txt);
+  var kp = function (v, l, c) { return html`<div class="card" style="flex:1 1 44%;min-width:0;text-align:center;padding:12px 8px"><b style="font-size:19px">${v}</b><div class="help">${l}</div>${c ? html`<div class="help" style="font-weight:700">${c}</div>` : ''}</div>`; };
+  var body = html`<div class="pg stack">
+    <div class="fl" style="flex-wrap:wrap;gap:8px">${Object.keys(INF_P).map(function (x) { return html`<button class="btn sm ${x === k ? 'pri' : ''}" style="margin:0" data-act="inf-p" data-v="${x}">${INF_P[x][0]}</button>`; })}</div>
+    ${R.n || R.nuevos ? html`<div class="hz" style="flex-wrap:wrap;gap:8px">${kp(f(R.total), 'Ventas', infPct(R.total, A.total) + ' vs. anterior')}${kp(R.n, 'Pedidos', infPct(R.n, A.n))}${kp(f(R.ticket), 'Ticket medio', '')}${kp(R.ent + ' / ' + R.n, 'Entregados', '')}</div>
+    <div class="card"><b>Entregas</b><div class="help">A domicilio: ${R.domi} · En el local: ${R.local}${R.nuevos ? ' · Sin confirmar: ' + R.nuevos : ''}${R.cancel || R.noVino ? ' · Cancelados: ' + R.cancel + ' · No vinieron: ' + R.noVino : ''}</div>${zs.length ? html`<div class="help">Zonas: ${zs.map(function (z) { return z + ' (' + R.zona[z] + ')'; }).join(' · ')}</div>` : ''}${mjs.length ? html`<div class="help">Mensajeros: ${mjs.map(function (z) { return z + ' (' + R.mj[z] + ')'; }).join(' · ')}</div>` : ''}${dias.length ? html`<div class="help">Mejor día: <b>${dias[0]}</b> (${f(R.dia[dias[0]])})</div>` : ''}</div>
+    ${tp.length ? html`<div class="card flat"><div class="li" style="min-height:40px"><div class="tx"><b>Lo más pedido</b></div></div>${tp.map(function (x, i) { return html`<div class="li" style="min-height:48px"><div class="tx"><b>${i + 1}. ${x.n}</b><span>${f(x.m)}</span></div><b>×${x.q}</b></div>`; })}</div>` : ''}
+    ${tc.length ? html`<div class="card flat"><div class="li" style="min-height:40px"><div class="tx"><b>Mejores clientes</b><span>Nuevos: ${R.nuevosCli} · Repiten: ${R.repiten}</span></div></div>${tc.map(function (x) { return html`<div class="li" style="min-height:48px"><div class="tx"><b>${x.n}</b><span>${x.c} pedido${x.c === 1 ? '' : 's'}</span></div><b>${f(x.m)}</b></div>`; })}</div>` : ''}
+    <div class="wr"><a class="btn wa" href="${wa}" target="_blank" rel="noopener">Enviar por WhatsApp</a><button class="btn" data-act="inf-copy">Copiar texto</button></div>
+    <p class="help tc">Cuenta los pedidos confirmados, empacados, en camino y entregados recibidos en el período (no los nuevos ni los cancelados). Convertido a ${R.mon} con tu tasa actual.</p>` : html`<div class="card tc"><p>No hay pedidos confirmados en este período.</p>${R.nuevos ? html`<p class="help">Tienes ${R.nuevos} sin confirmar.</p>` : ''}</div>`}
+  </div>`;
+  return { title: 'Informe de ventas', back: '/menu', nav: 'menu', body: body };
+});
+ACT['inf-p'] = function (el) { APP.ui.inf = el.getAttribute('data-v'); save(); refresh(); };
+ACT['inf-copy'] = function () { var st = ST(), k = APP.ui.inf || 'sem', rg = infRango(k), t = infTexto(st, k, infCalc(st, rg.ini, rg.fin), infCalc(st, rg.ant, rg.ini)); try { navigator.clipboard.writeText(t).then(function () { toast('Informe copiado'); }, function () { toast('No se pudo copiar', 'bad'); }); } catch (e) { toast('No se pudo copiar', 'bad'); } };
 route(/^\/clientes$/, function () {
   var st = ST(), D = st.cli || {}, mon = st.mp || 'CUP', T0 = tasasEfectivas(st), OR = APP.ui.clo || 'rec';
   var gast = function (c) { return Object.keys(c.tot).reduce(function (s, k) { return s + (convertir(num(c.tot[k]), k, mon, T0) || 0); }, 0); }, prim = function (c) { return c.ped.reduce(function (m, p) { return Math.min(m, p.f); }, Infinity); };
@@ -9072,6 +9136,25 @@ route(/^\/crear-tienda$/, function () {
   return { title: primera ? 'Bienvenido al Catálogo de Productos' : 'Crear otra tienda', back: primera ? '' : '/menu', nav: false, body: body };
 });
 var slugT2 = null;
+ACT['alta-test'] = async function () {
+  var u = String(window.ALTA_URL || '').replace(/\/+$/, ''), L = [], done = busy('Probando el servicio…');
+  async function paso(n, f) { try { var r = await f(); L.push('✅ ' + n + (r ? ' — ' + r : '')); return true; } catch (e) { L.push('❌ ' + n + ' — ' + ((e && e.message) || e)); return false; } }
+  var slug = 'prueba-' + Math.random().toString(36).slice(2, 8), tel = '5300' + String(Math.floor(Math.random() * 1e6)).padStart(6, '0'), cl = null;
+  try {
+    if (await paso('El servicio responde', async function () { var r = await fetchT(u + '/', {}, 15000), j = await r.json(); if (!j.ok) throw new Error('respuesta inesperada'); })) {
+      await paso('Crear repositorio de prueba (' + slug + ')', async function () {
+        var r = await fetchT(u + '/alta', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre: 'Prueba', negocio: 'Prueba ' + slug, telefono: tel, slug: slug }) }, 60000), j = await r.json().catch(function () { return {}; });
+        if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status)); cl = j; return j.owner + '/' + j.repo;
+      });
+      if (cl) {
+        await paso('Leer el repositorio con la clave del cliente', async function () { var r = await fetchT(u + '/gh/repos/' + cl.owner + '/' + cl.repo + '/contents/index.html', { headers: { 'X-Cliente': cl.clave } }, 30000); if (!r.ok) throw new Error('HTTP ' + r.status); });
+        await paso('El proxy rechaza otros repositorios', async function () { var r = await fetchT(u + '/gh/repos/' + cl.owner + '/otro-repo-ajeno/contents/x', { headers: { 'X-Cliente': cl.clave } }, 30000); if (r.status !== 403) throw new Error('debía dar 403 y dio ' + r.status); });
+        L.push('ℹ️ Dirección: https://' + cl.owner + '.github.io/' + cl.repo + '/ (puede tardar 1–2 min en abrir)');
+      }
+    }
+  } finally { done(); }
+  await aviso('Resultado de la prueba', html`<div style="white-space:pre-wrap;font-size:14px">${L.join('\n')}</div>`);
+};
 function altaModo() { var c = APP.cfg.gh || {}; return !!(window.ALTA_URL && !c.token); }
 async function altaRegistrar(D) {
   var c = APP.cfg.gh || (APP.cfg.gh = {}), url = String(window.ALTA_URL).replace(/\/+$/, ''), h = { 'Content-Type': 'application/json' };
@@ -9885,6 +9968,7 @@ ROUTES.unshift([/^\/conexion$/, function () {
     <label class="lbl">Avisar en el teléfono cuando entre un pedido</label><select class="in" data-f="avisoPed" data-act="avisos-ini"><option value="" ${(c.avisoPed || '') !== 'no' ? raw('selected') : ''}>Sí (necesita el token de pedidos)</option><option value="no" ${c.avisoPed === 'no' ? raw('selected') : ''}>No</option></select>
     <label class="lbl">Dirección pública del catálogo</label><input class="in" data-f="base" value="${c.base}" placeholder="https://tuusuario.github.io/" autocapitalize="none"><p class="help" style="margin:6px 0 0">URL de tu sitio en GitHub Pages (ej. https://josecarlosfernandezhung-droid.github.io/). Los enlaces y el QR usan esta dirección.</p>
     <div class="wr" style="margin-top:10px"><button class="btn pri sm" data-act="gh-test">Probar conexión</button><button class="btn sm" data-act="gh-import">Traer datos del sitio</button></div></div>
+    ${window.ALTA_URL ? html`<div class="card"><h2>Servicio de alta de clientes</h2><p class="help" style="margin:0 0 8px">Comprueba desde este teléfono que el servicio funciona: crea un repositorio de prueba, lo lee y te dice el resultado. No cambia tu cuenta ni tus tiendas. Después puedes borrar el repositorio de prueba en GitHub.</p><button class="btn pri sm" data-act="alta-test">Probar el servicio</button></div>` : ''}
     <div class="card"><h2>Servidor de pedidos (PC)</h2><p class="help" style="margin:0 0 6px">Trae el stock y lo que más se vende desde tu servidor (misma WiFi). Al publicar se actualiza solo: agotados, nuevos y más vendidos en la web.</p>
     <label class="lbl">Dirección del servidor</label><input class="in" data-f="srv.url" value="${sv.url}" placeholder="http://192.168.1.5:8080" autocapitalize="none">
     <label class="lbl">Días para contar ventas</label><input class="in" type="number" data-f="srv.dias" value="${sv.dias}">
