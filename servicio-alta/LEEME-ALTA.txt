@@ -7,8 +7,9 @@ secreto en un Cloudflare Worker.
 PASOS
 1) Recomendado: crea una SEGUNDA cuenta (u organizacion) de GitHub solo para
    los clientes. Asi tu cuenta principal y tu sitio oficial no se tocan.
-2) En esa cuenta, crea el repositorio PLANTILLA (el sitio base limpio del
-   catalogo) y marcalo en Settings > "Template repository".
+2) NO hace falta repositorio plantilla: el Worker crea un repo vacio por cliente y el
+   panel del cliente le sube el mismo diseño del catalogo compartido (carpeta /catalogo/).
+   La direccion raiz del cliente redirige solo a ese catalogo.
 3) Crea un token clasico (Settings > Developer settings > Tokens classic)
    con permisos: repo y workflow.
 4) Cloudflare > Workers & Pages > Create Worker. Pega alta-worker.js.
@@ -16,8 +17,9 @@ PASOS
    el nombre (binding) CLIENTES.
 6) En el Worker > Settings > Variables:
    Secretos:  GH_TOKEN (el token del paso 3), ADMIN_KEY (una clave larga tuya)
-   Texto:     OWNER (la cuenta de los clientes), TEMPLATE (nombre del repo
-              plantilla), MAX_DIA (opcional, altas maximas por dia)
+   Texto:     OWNER (la cuenta de los clientes), ORG (solo si esa cuenta es una
+              organizacion; si es una cuenta normal, no lo pongas),
+              MAX_DIA (opcional, altas maximas por dia)
 7) Copia la URL del Worker (https://xxxx.workers.dev) y pegala en
    www/config.js:   window.ALTA_URL = "https://xxxx.workers.dev";
    Genera el APK/panel de nuevo para los clientes.

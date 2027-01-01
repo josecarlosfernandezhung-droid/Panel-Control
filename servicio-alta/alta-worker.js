@@ -1,9 +1,9 @@
 /* Servicio de alta de tiendas (Cloudflare Worker)
    - Guarda TU token de GitHub como secreto (nunca viaja dentro de la app).
-   - POST /alta  : crea el repositorio del cliente a partir de tu plantilla y le da una clave propia.
+   - POST /alta  : crea un repositorio VACÍO para el cliente (sin plantilla; el diseño es el del catálogo compartido que publica el panel) y le da una clave propia.
    - /gh/...     : proxy hacia la API de GitHub, limitado al repositorio de ESE cliente.
    - /admin/...  : lista / revoca clientes (solo con tu ADMIN_KEY).
-   Variables (Settings → Variables): GH_TOKEN (secreto), ADMIN_KEY (secreto), OWNER, TEMPLATE, MAX_DIA (opcional), KV: CLIENTES */
+   Variables (Settings → Variables): GH_TOKEN (secreto), ADMIN_KEY (secreto), OWNER, ORG (solo si OWNER es una organización), MAX_DIA (opcional), KV: CLIENTES */
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
@@ -30,19 +30,20 @@ async function contar(env, k, max, ttl) {
   await env.CLIENTES.put(k, String(n + 1), { expirationTtl: ttl || 90000 });
   return true;
 }
-/* Quita de la copia lo que no debe heredar el cliente (datos y fotos de la plantilla) */
-async function limpiar(env, repo, rama) {
+/* Repo vacío (sin plantilla): solo un index.html que lleva al catálogo, que el panel del cliente publica en /catalogo/ */
+const REDIR = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Catálogo</title><script>location.replace("catalogo/"+location.search+location.hash)</script><meta http-equiv="refresh" content="1;url=catalogo/"></head><body style="font-family:sans-serif;text-align:center;padding:40px"><p>Abriendo el catálogo… <a href="catalogo/">toca aquí</a></p></body></html>';
+const b64 = (t) => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
+async function crearRepo(env, slug, negocio) {
+  const ruta = env.ORG ? '/orgs/' + env.ORG + '/repos' : '/user/repos';
+  return gh(env, ruta, 'POST', { name: slug, description: 'Catálogo de ' + negocio, private: false, auto_init: true });
+}
+async function sembrar(env, repo, rama) {
   const R = '/repos/' + env.OWNER + '/' + repo;
-  let ref = null;
-  for (let i = 0; i < 8 && !ref; i++) { const a = await gh(env, R + '/git/ref/heads/' + rama); if (a.ok) ref = a.j; else await esp(1200); }
-  if (!ref) return;
-  const c = await gh(env, R + '/git/commits/' + ref.object.sha); if (!c.ok) return;
-  const t = await gh(env, R + '/git/trees/' + c.j.tree.sha + '?recursive=1'); if (!t.ok || !t.j.tree) return;
-  const borrar = t.j.tree.filter((x) => x.type === 'blob' && /^(datos|img\/productos|catalogo)\//.test(x.path)).map((x) => ({ path: x.path, mode: '100644', type: 'blob', sha: null }));
-  if (!borrar.length) return;
-  const nt = await gh(env, R + '/git/trees', 'POST', { base_tree: c.j.tree.sha, tree: borrar }); if (!nt.ok) return;
-  const nc = await gh(env, R + '/git/commits', 'POST', { message: 'Sitio limpio', tree: nt.j.sha, parents: [ref.object.sha] }); if (!nc.ok) return;
-  await gh(env, R + '/git/refs/heads/' + rama, 'PATCH', { sha: nc.j.sha, force: false });
+  for (let i = 0; i < 6; i++) {
+    const a = await gh(env, R + '/contents/index.html', 'PUT', { message: 'Sitio inicial', content: b64(REDIR), branch: rama });
+    if (a.ok || a.status === 422) { await gh(env, R + '/contents/datos/catalogo.json', 'PUT', { message: 'Datos iniciales', content: b64('{}'), branch: rama }); return true; } await esp(1200);
+  }
+  return false;
 }
 async function alta(req, env) {
   let b; try { b = await req.json(); } catch (e) { return J({ error: 'Datos inválidos' }, 400); }
@@ -59,10 +60,10 @@ async function alta(req, env) {
     k = clave(); cli = { tel, nombre, negocio, repos: [], ts: Date.now() };
   }
   if (await env.CLIENTES.get('r:' + slug)) return J({ error: 'Esa dirección ya está en uso. Elige otra.' }, 409);
-  const g = await gh(env, '/repos/' + env.OWNER + '/' + env.TEMPLATE + '/generate', 'POST', { owner: env.OWNER, name: slug, description: 'Catálogo de ' + negocio, private: false, include_all_branches: false });
+  const g = await crearRepo(env, slug, negocio);
   if (!g.ok) return J({ error: g.status === 422 ? 'Esa dirección ya está en uso. Elige otra.' : 'No se pudo crear el sitio (' + (g.j.message || g.status) + ')' }, g.status === 422 ? 409 : 502);
   const rama = g.j.default_branch || 'main';
-  await limpiar(env, slug, rama);
+  await sembrar(env, slug, rama);
   for (let i = 0; i < 3; i++) { const p = await gh(env, '/repos/' + env.OWNER + '/' + slug + '/pages', 'POST', { source: { branch: rama, path: '/' } }); if (p.ok || p.status === 409 || p.status === 422) break; await esp(1500); }
   cli.repos.push(slug); cli.negocio = cli.negocio || negocio;
   await env.CLIENTES.put('c:' + k, JSON.stringify(cli));
