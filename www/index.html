@@ -9136,6 +9136,13 @@ route(/^\/crear-tienda$/, function () {
   return { title: primera ? 'Bienvenido al Catálogo de Productos' : 'Crear otra tienda', back: primera ? '' : '/menu', nav: false, body: body };
 });
 var slugT2 = null;
+async function asegurarPages(g) {
+  var u = ghBase(g) + '/pages', r = await fetchT(u, { cache: 'no-store', headers: ghHdr(g, 'application/vnd.github+json') }, 30000);
+  if (r.ok) { var j = await r.json().catch(function () { return {}; }); return { ya: true, url: j.html_url, estado: j.status }; }
+  var r2 = await fetchT(u, { method: 'POST', headers: ghHdr(g, 'application/vnd.github+json'), body: JSON.stringify({ source: { branch: g.branch || 'main', path: '/' } }) }, 30000);
+  if (r2.ok || r2.status === 409 || r2.status === 422) return { ya: false, url: '', estado: 'activado ahora' };
+  var j2 = await r2.json().catch(function () { return {}; }); throw new Error('No se pudo activar GitHub Pages (' + r2.status + ' ' + (j2.message || '') + ')');
+}
 ACT['alta-test'] = async function () {
   var u = String(window.ALTA_URL || '').replace(/\/+$/, ''), L = [], done = busy('Probando el servicio…');
   async function paso(n, f) { try { var r = await f(); L.push('✅ ' + n + (r ? ' — ' + r : '')); return true; } catch (e) { L.push('❌ ' + n + ' — ' + ((e && e.message) || e)); return false; } }
@@ -9149,6 +9156,7 @@ ACT['alta-test'] = async function () {
       if (cl) {
         await paso('Leer el repositorio con la clave del cliente', async function () { var r = await fetchT(u + '/gh/repos/' + cl.owner + '/' + cl.repo + '/contents/index.html', { headers: { 'X-Cliente': cl.clave } }, 30000); if (!r.ok) throw new Error('HTTP ' + r.status); });
         await paso('El proxy rechaza otros repositorios', async function () { var r = await fetchT(u + '/gh/repos/' + cl.owner + '/otro-repo-ajeno/contents/x', { headers: { 'X-Cliente': cl.clave } }, 30000); if (r.status !== 403) throw new Error('debía dar 403 y dio ' + r.status); });
+        await paso('GitHub Pages activo', async function () { var x = await asegurarPages({ proxy: u, ckey: cl.clave, owner: cl.owner, repo: cl.repo, branch: cl.branch }); return (x.ya ? 'ya estaba' : 'lo activé ahora') + (x.estado ? ' (' + x.estado + ')' : ''); });
         L.push('ℹ️ Dirección: https://' + cl.owner + '.github.io/' + cl.repo + '/ (puede tardar 1–2 min en abrir)');
       }
     }
@@ -9196,6 +9204,7 @@ ACT['nt-crear'] = async function () {
     if (primera || !cg.owner) { cg.owner = alta.owner; cg.repo = alta.repo; cg.branch = alta.branch || 'main'; }
     try { syncAuth(); } catch (e) { }
     save(true); var d2 = busy('Publicando tu catálogo…');
+    try { await asegurarPages(G()); } catch (e) { }
     try { await publicar(st, {}); d2(); toast('¡Tu tienda y su sitio están listos!', '', 5000); } catch (e) { d2(); await aviso('Tienda creada', (e.message || 'Error') + ' Se intentará de nuevo al pulsar Publicar.'); }
     go('/'); return;
   }
@@ -9424,7 +9433,7 @@ function G() {
 }
 window.G = G; window.ghx = function () { return gh.apply(null, arguments); }; function ok() { var g = G(); return !!(g.owner && g.repo && (g.token || (g.proxy && g.ckey))); }
 function syncAuth() { APP.auth = ok() ? { uid: 'gh', email: G().owner + '/' + G().repo, idToken: '', exp: 9e15 } : null; }
-hayNube = ok; logged = ok; token = async function () { return ''; }; dbCall = async function () { return null; }; syncAuth();
+hayNube = ok; logged = function () { var o = ok(); if (o && !APP.auth) syncAuth(); return o; }; token = async function () { return ''; }; dbCall = async function () { return null; }; syncAuth();
 puedePublicar = function (st) { if (!ok()) return 'Primero conecta GitHub (Menú → Cuenta y conexión).'; if (!st.nombre) return 'Falta el nombre del negocio.'; return ''; };
 var esp = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 async function gh(path, method, body, intento) {
@@ -9449,6 +9458,11 @@ async function gh(path, method, body, intento) {
 }
 
 /* ---- Sitio propio por tienda: repositorio nuevo con el nombre de la tienda + GitHub Pages ---- */
+/* lista la carpeta datos/; en un repositorio nuevo todavía no existe (404) y eso no es un error */
+async function lsDatos() {
+  try { var l = await gh('/contents/datos?ref=' + encodeURIComponent(G().branch || 'main')); return Array.isArray(l) ? l : []; }
+  catch (e) { if (/Sin conexi|pidi. una pausa|limitando/i.test(String((e && e.message) || ''))) throw e; return []; }
+}
 async function ghApi(path, method, body) {
   var g = APP.cfg.gh || {}, r;
   try { r = await fetchT('https://api.github.com' + path, { method: method || 'GET', cache: 'no-store', headers: { Authorization: 'Bearer ' + String(g.token || '').trim(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }, 60000); }
@@ -9515,7 +9529,7 @@ window.crearSitioTienda = async function (st) {
 function u8(s) { return btoa(unescape(encodeURIComponent(s))); }
 function d8(b) { return decodeURIComponent(escape(atob(b.replace(/\s/g, '')))); }
 async function leer() {
-  var L = await gh('/contents/datos?ref=' + encodeURIComponent(G().branch || 'main')), f = L.filter(function (x) { return x.name === 'catalogo.json'; })[0];
+  var L = await lsDatos(), f = L.filter(function (x) { return x.name === 'catalogo.json'; })[0];
   if (!f) return {}; return JSON.parse(d8((await gh('/git/blobs/' + f.sha)).content));
 }
 async function arbolRepo(B) {
@@ -9563,7 +9577,7 @@ publicar = async function (st, o) {
   async function liteEntry() {
     try {
       var prev = null;
-      try { var Ld = await gh('/contents/datos?ref=' + encodeURIComponent(G().branch || 'main')), fl = Ld.filter(function (x) { return x.name === 'lite.json'; })[0]; if (fl) { var pj = JSON.parse(d8((await gh('/git/blobs/' + fl.sha)).content)); if (pj && pj.lite) { prev = pj.lite; pjFull = pj; } } } catch (eP) { prev = null; }
+      try { var Ld = await lsDatos(), fl = Ld.filter(function (x) { return x.name === 'lite.json'; })[0]; if (fl) { var pj = JSON.parse(d8((await gh('/git/blobs/' + fl.sha)).content)); if (pj && pj.lite) { prev = pj.lite; pjFull = pj; } } } catch (eP) { prev = null; }
       var lo = liteDatos(st, F, (function () { var w = {}; (base.productos || []).forEach(function (x) { w[x.id] = x.fotos && x.fotos.length ? x.fotos : (x.foto ? [x.foto] : []); }); return w; })(), prev);
       if (MI && pjFull) {
         var pl = pjFull.lite || {}, pcz = pjFull.cats || {}, scz = st.eqSnap.c || {}, locz = {}; st.prods.forEach(function (p) { locz[p.id] = p; });
